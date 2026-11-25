@@ -31,9 +31,12 @@ document.addEventListener(
 export function attachTouchTooltipGate(
   el: HTMLElement,
   hide: () => void,
-  onTap?: (x: number, y: number) => void
+  onTap?: (x: number, y: number) => void,
+  // gestures starting here belong to the chart itself (e.g. a zoom slider), position relative to el
+  passThrough?: (x: number, y: number) => boolean
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let bypassed = false;
   let shown = false;
   let latched = false;
   let moved = false;
@@ -67,6 +70,9 @@ export function attachTouchTooltipGate(
   const onTouchStart = (e: TouchEvent) => {
     const touch = e.touches[0];
     if (!touch) return;
+    const rect = el.getBoundingClientRect();
+    bypassed = !!passThrough?.(touch.clientX - rect.left, touch.clientY - rect.top);
+    if (bypassed) return;
     e.stopPropagation();
     // WebKit long-press jumps selection to the nearest selectable content
     // outside the chart; block selection page-wide for the gesture
@@ -84,7 +90,7 @@ export function attachTouchTooltipGate(
 
   const onTouchMove = (e: TouchEvent) => {
     const touch = e.touches[0];
-    if (!touch) return;
+    if (!touch || bypassed) return;
     e.stopPropagation();
     x = touch.clientX;
     y = touch.clientY;
@@ -105,6 +111,10 @@ export function attachTouchTooltipGate(
   };
 
   const onTouchEnd = (e: TouchEvent) => {
+    if (bypassed) {
+      bypassed = false;
+      return;
+    }
     e.stopPropagation();
     // suppress compat mouse events after touch, they would re-trigger the tooltip
     if (e.cancelable) e.preventDefault();

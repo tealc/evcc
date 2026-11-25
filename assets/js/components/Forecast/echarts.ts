@@ -13,6 +13,8 @@ import {
   MarkAreaComponent,
   GraphicComponent,
   AxisPointerComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 
@@ -26,6 +28,8 @@ echarts.use([
   MarkLineComponent,
   MarkAreaComponent,
   GraphicComponent,
+  DataZoomInsideComponent,
+  DataZoomSliderComponent,
   SVGRenderer,
 ]);
 
@@ -192,7 +196,8 @@ export function registerTouchTooltip(
   chart: Pick<echarts.ECharts, "dispatchAction">,
   el: HTMLElement,
   onReset?: () => void,
-  onTap?: (x: number, y: number) => void
+  onTap?: (x: number, y: number) => void,
+  passThrough?: (x: number, y: number) => boolean
 ) {
   attachTouchTooltipGate(
     el,
@@ -200,7 +205,8 @@ export function registerTouchTooltip(
       chart.dispatchAction({ type: "hideTip" });
       onReset?.();
     },
-    onTap
+    onTap,
+    passThrough
   );
 }
 

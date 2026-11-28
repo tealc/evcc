@@ -58,6 +58,9 @@ const SOLAR_LABEL = "Solar Forecast";
 const SLOTS_PER_HOUR = 4;
 const RANGE_HOURS = [12, 24, 48];
 const MIN_SLOTS = 8;
+const SLIDER_HEIGHT = 44;
+const SLIDER_BOTTOM = 10;
+const SLIDER_SLOP = 12;
 const HANDLE_ICON = "path://M512,512m-512,0a512,512,0,1,0,1024,0a512,512,0,1,0,-1024,0";
 
 interface MarkPoint {
@@ -269,8 +272,8 @@ export default defineComponent({
 				{
 					type: "slider",
 					xAxisIndex: 0,
-					height: 44,
-					bottom: 10,
+					height: SLIDER_HEIGHT,
+					bottom: SLIDER_BOTTOM,
 					left: 14,
 					right: 50,
 					minValueSpan: MIN_SLOTS,
@@ -329,6 +332,10 @@ export default defineComponent({
 				value: this.formatValue(Math.abs(value)),
 				label: kind === "max" ? { position: "top" } : { position: "bottom" },
 			};
+		},
+		isTouchPassThrough(_x: number, y: number): boolean {
+			const height = this.chart?.getHeight() ?? 0;
+			return y >= height - SLIDER_BOTTOM - SLIDER_HEIGHT - SLIDER_SLOP;
 		},
 		onChartInit() {
 			this.chart?.on("datazoom", this.syncZoom);

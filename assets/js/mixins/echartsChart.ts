@@ -53,7 +53,8 @@ export default defineComponent({
         this.chart,
         el,
         () => this.onTouchTooltipReset(),
-        (x, y) => (this.onChartTap as (x: number, y: number) => void)(x, y)
+        (x, y) => (this.onChartTap as (x: number, y: number) => void)(x, y),
+        (x, y) => (this.isTouchPassThrough as (x: number, y: number) => boolean)(x, y)
       );
       this.onChartInit();
     },
@@ -64,6 +65,10 @@ export default defineComponent({
     onTouchTooltipReset() {},
     // tap on touch devices, pixel position relative to the chart element
     onChartTap() {},
+    // touches here skip the tooltip gate and reach the chart, pixel position relative to the chart element
+    isTouchPassThrough() {
+      return false;
+    },
     resize() {
       const el = this.chart?.getDom();
       if (!this.chart || !el) return;

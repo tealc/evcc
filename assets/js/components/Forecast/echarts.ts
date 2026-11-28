@@ -34,7 +34,11 @@ export const FONT_FAMILY = "Montserrat, sans-serif";
 
 export function markPointLabel(
   color: string,
-  data: { coord: [number, number]; value: string; label?: { offset?: [number, number] } }[],
+  data: {
+    coord: [number, number];
+    value: string;
+    label?: { offset?: [number, number]; position?: "top" | "bottom" };
+  }[],
   startDate?: Date,
   endDate?: Date
 ) {

@@ -30,6 +30,7 @@ import {
 	tooltipTable,
 	type TooltipRow,
 	lineDefaults,
+	markPointLabel,
 } from "../Forecast/echarts";
 import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import type { BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
@@ -58,6 +59,12 @@ const SLOTS_PER_HOUR = 4;
 const RANGE_HOURS = [12, 24, 48];
 const MIN_SLOTS = 8;
 const HANDLE_ICON = "path://M512,512m-512,0a512,512,0,1,0,1024,0a512,512,0,1,0,-1024,0";
+
+interface MarkPoint {
+	coord: [number, number];
+	value: string;
+	label?: { position: "top" | "bottom" };
+}
 
 // one stacked bar series, data in kW
 interface StackEntry {
@@ -154,6 +161,18 @@ export default defineComponent({
 				return importKW > 0 ? importKW : -exportKW;
 			});
 		},
+		solarMarkPoints(): MarkPoint[] {
+			const solar = this.split(this.evopt.req.time_series.ft).map(this.toKW);
+			return [this.extreme(solar, "max")].flatMap((p) => (p ? [p] : []));
+		},
+		gridMarkPoints(): MarkPoint[] {
+			// import peak above the line, export peak below it
+			const peaks = [
+				this.extreme(this.gridPower, "max"),
+				this.extreme(this.gridPower, "min"),
+			];
+			return peaks.flatMap((p) => (p ? [p] : []));
+		},
 		// series values are kW, the shared scale works in W
 		axisScale(): EnergyAxisScale {
 			const peak = Math.max(
@@ -171,6 +190,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.grid || ""),
 				lineStyle: { color: colors.grid || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.grid || "", this.gridMarkPoints),
 			};
 			const solar = {
 				name: SOLAR_LABEL,
@@ -180,6 +200,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.forecast || ""),
 				lineStyle: { color: colors.forecast || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.forecast || "", this.solarMarkPoints),
 			};
 			const series: Record<string, unknown>[] = [
 				dayBoundarySeries(this.times),
@@ -297,6 +318,18 @@ export default defineComponent({
 		},
 	},
 	methods: {
+		// label for the highest or lowest slot, nothing for a flat or one-sided series
+		extreme(values: number[], kind: "max" | "min"): MarkPoint | null {
+			if (!values.length) return null;
+			const value = kind === "max" ? Math.max(...values) : Math.min(...values);
+			if (kind === "max" ? value <= 0 : value >= 0) return null;
+			const index = values.indexOf(value);
+			return {
+				coord: [index, value],
+				value: this.formatValue(Math.abs(value)),
+				label: kind === "max" ? { position: "top" } : { position: "bottom" },
+			};
+		},
 		onChartInit() {
 			this.chart?.on("datazoom", this.syncZoom);
 		},

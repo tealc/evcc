@@ -12,6 +12,7 @@ import {
   MarkAreaComponent,
   GraphicComponent,
   AxisPointerComponent,
+  DataZoomComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 
@@ -21,6 +22,7 @@ echarts.use([
   GridComponent,
   TooltipComponent,
   AxisPointerComponent,
+  DataZoomComponent,
   MarkPointComponent,
   MarkLineComponent,
   MarkAreaComponent,

@@ -1,5 +1,18 @@
 <template>
 	<div>
+		<div class="range-chips px-4 pt-3" role="group" aria-label="Time range">
+			<button
+				v-for="chip in rangeChips"
+				:key="chip.hours"
+				type="button"
+				class="btn btn-sm rounded-pill range-chip"
+				:class="chip.active ? 'btn-primary' : 'btn-outline-secondary'"
+				:aria-pressed="chip.active"
+				@click="zoomTo(chip.slots)"
+			>
+				{{ chip.hours }} h
+			</button>
+		</div>
 		<div ref="chartEl" class="charge-chart my-3"></div>
 		<LegendList :legends="legends" :device-colors="deviceColors" />
 	</div>
@@ -17,12 +30,13 @@ import {
 	tooltipTable,
 	type TooltipRow,
 	lineDefaults,
+	markPointLabel,
 } from "../Forecast/echarts";
 import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import type { BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
 import formatter, { POWER_UNIT } from "@/mixins/formatter";
 import echartsChart from "@/mixins/echartsChart";
-import colors from "@/colors";
+import colors, { setAlpha } from "@/colors";
 import { energyAxisScale, type EnergyAxisScale } from "@/utils/energyAxis";
 import LegendList from "../Sessions/LegendList.vue";
 import type { Legend } from "../Sessions/types";
@@ -41,6 +55,16 @@ import {
 
 const GRID_LABEL = "Grid Power";
 const SOLAR_LABEL = "Solar Forecast";
+const SLOTS_PER_HOUR = 4;
+const RANGE_HOURS = [12, 24, 48];
+const MIN_SLOTS = 8;
+const HANDLE_ICON = "path://M512,512m-512,0a512,512,0,1,0,1024,0a512,512,0,1,0,-1024,0";
+
+interface MarkPoint {
+	coord: [number, number];
+	value: string;
+	label?: { position: "top" | "bottom" };
+}
 
 // one stacked bar series, data in kW
 interface StackEntry {
@@ -81,7 +105,19 @@ export default defineComponent({
 		},
 		deviceColors: { type: Object as PropType<DeviceColors>, default: () => ({}) },
 	},
+	data() {
+		return { zoomSpan: 0, zoomStart: 0 };
+	},
 	computed: {
+		rangeChips(): { hours: number; slots: number; active: boolean }[] {
+			const total = this.times.length;
+			const slots = RANGE_HOURS.map((h) => h * SLOTS_PER_HOUR).filter((n) => n < total);
+			return [...slots, total].map((n) => ({
+				hours: Math.round(n / SLOTS_PER_HOUR),
+				slots: n,
+				active: this.zoomStart === 0 && (this.zoomSpan || total) === n,
+			}));
+		},
 		consumptionLabel(): string {
 			return this.$t("energy.group.consumer");
 		},
@@ -125,6 +161,18 @@ export default defineComponent({
 				return importKW > 0 ? importKW : -exportKW;
 			});
 		},
+		solarMarkPoints(): MarkPoint[] {
+			const solar = this.split(this.evopt.req.time_series.ft).map(this.toKW);
+			return [this.extreme(solar, "max")].flatMap((p) => (p ? [p] : []));
+		},
+		gridMarkPoints(): MarkPoint[] {
+			// import peak above the line, export peak below it
+			const peaks = [
+				this.extreme(this.gridPower, "max"),
+				this.extreme(this.gridPower, "min"),
+			];
+			return peaks.flatMap((p) => (p ? [p] : []));
+		},
 		// series values are kW, the shared scale works in W
 		axisScale(): EnergyAxisScale {
 			const peak = Math.max(
@@ -142,6 +190,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.grid || ""),
 				lineStyle: { color: colors.grid || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.grid || "", this.gridMarkPoints),
 			};
 			const solar = {
 				name: SOLAR_LABEL,
@@ -151,6 +200,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.forecast || ""),
 				lineStyle: { color: colors.forecast || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.forecast || "", this.solarMarkPoints),
 			};
 			const series: Record<string, unknown>[] = [
 				dayBoundarySeries(this.times),
@@ -177,7 +227,8 @@ export default defineComponent({
 			return {
 				animation: false,
 				textStyle: { fontFamily: FONT_FAMILY },
-				grid: { top: 28, right: 36, bottom: 34, left: 0, borderWidth: 0 },
+				grid: { top: 28, right: 36, bottom: 92, left: 0, borderWidth: 0 },
+				dataZoom: this.dataZoom,
 				tooltip: {
 					trigger: "axis",
 					axisPointer: {
@@ -205,6 +256,52 @@ export default defineComponent({
 				series: this.chartSeries,
 			};
 		},
+		dataZoom(): Record<string, unknown>[] {
+			const accent = colors.self || "";
+			return [
+				{
+					type: "inside",
+					xAxisIndex: 0,
+					zoomOnMouseWheel: "shift",
+					moveOnMouseWheel: false,
+					minValueSpan: MIN_SLOTS,
+				},
+				{
+					type: "slider",
+					xAxisIndex: 0,
+					height: 44,
+					bottom: 10,
+					left: 14,
+					right: 50,
+					minValueSpan: MIN_SLOTS,
+					brushSelect: false,
+					borderColor: colors.border || "",
+					backgroundColor: "transparent",
+					fillerColor: setAlpha(accent, "24"),
+					dataBackground: {
+						lineStyle: { color: colors.muted || "", opacity: 0.5 },
+						areaStyle: { color: colors.muted || "", opacity: 0.18 },
+					},
+					selectedDataBackground: {
+						lineStyle: { color: accent },
+						areaStyle: { color: accent, opacity: 0.35 },
+					},
+					handleIcon: HANDLE_ICON,
+					handleSize: 28,
+					handleStyle: {
+						color: colors.background || "#fff",
+						borderColor: accent,
+						borderWidth: 2,
+						shadowBlur: 4,
+						shadowColor: "rgba(0,0,0,0.25)",
+					},
+					moveHandleSize: 8,
+					moveHandleStyle: { color: accent, opacity: 0.4 },
+					textStyle: { color: colors.muted || "" },
+					labelFormatter: (_: number, value: string) => this.fmtSliderLabel(value),
+				},
+			];
+		},
 		legends(): Legend[] {
 			const legends: Legend[] = [
 				{ label: GRID_LABEL, color: colors.grid || "", value: "", type: "line" },
@@ -221,6 +318,38 @@ export default defineComponent({
 		},
 	},
 	methods: {
+		// label for the highest or lowest slot, nothing for a flat or one-sided series
+		extreme(values: number[], kind: "max" | "min"): MarkPoint | null {
+			if (!values.length) return null;
+			const value = kind === "max" ? Math.max(...values) : Math.min(...values);
+			if (kind === "max" ? value <= 0 : value >= 0) return null;
+			const index = values.indexOf(value);
+			return {
+				coord: [index, value],
+				value: this.formatValue(Math.abs(value)),
+				label: kind === "max" ? { position: "top" } : { position: "bottom" },
+			};
+		},
+		onChartInit() {
+			this.chart?.on("datazoom", this.syncZoom);
+		},
+		syncZoom() {
+			const zoom = (
+				this.chart?.getOption()["dataZoom"] as
+					| { startValue: number; endValue: number }[]
+					| undefined
+			)?.[0];
+			if (!zoom) return;
+			this.zoomStart = Math.round(zoom.startValue);
+			this.zoomSpan = Math.round(zoom.endValue) - this.zoomStart + 1;
+		},
+		zoomTo(slots: number) {
+			this.chart?.dispatchAction({ type: "dataZoom", startValue: 0, endValue: slots - 1 });
+		},
+		fmtSliderLabel(value: string): string {
+			const d = new Date(Number(value));
+			return `${this.weekdayShort(d)} ${this.fmtHourMinute(d)}`;
+		},
 		split(values: number[]): number[] {
 			return splitSlots(values, this.parents);
 		},
@@ -275,8 +404,18 @@ export default defineComponent({
 </script>
 
 <style scoped>
+.range-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.range-chip {
+	min-height: 44px;
+	min-width: 44px;
+	padding-inline: 1rem;
+}
 .charge-chart {
-	height: 300px;
+	height: 380px;
 	width: 100%;
 }
 </style>

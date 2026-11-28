@@ -85,6 +85,50 @@ export default defineComponent({
 				.map((g): [number, number] => [new Date(g.time).getTime(), g.soc])
 				.sort((a, b) => a[0] - b[0]);
 		},
+		// ring at the goal, value pill at the bottom of the plot
+		goalMarks(): Record<string, unknown>[] {
+			return this.goals.flatMap(([t, soc], i) => {
+				const color = i === 0 ? this.entry.color : colors.muted || "";
+				return [
+					{
+						coord: [t, soc],
+						symbol: "circle",
+						symbolSize: 8,
+						itemStyle: {
+							color: colors.background || "",
+							borderColor: color,
+							borderWidth: 2,
+						},
+						label: { show: false },
+					},
+					{
+						coord: [t, 0],
+						symbolSize: 0,
+						value: soc,
+						label: { backgroundColor: color },
+					},
+				];
+			});
+		},
+		// pills at the start, the end and the peak, nothing where they would repeat a neighbor
+		valueMarks(): Record<string, unknown>[] {
+			const series = this.socSeries;
+			const last = series.length - 1;
+			if (last < 1) return [];
+			const peak = series.reduce((best, p, i) => (p[1] > series[best]![1] ? i : best), 0);
+			const marks: [number, "right" | "top" | "left"][] = [
+				[0, "right"],
+				[last, "left"],
+			];
+			const distinct = peak > 0 && peak < last && series[peak]![1] > 0;
+			if (distinct) marks.push([peak, "top"]);
+			return marks.map(([i, position]) => ({
+				coord: series[i],
+				symbolSize: 0,
+				value: series[i]![1],
+				label: { position },
+			}));
+		},
 		legends(): Legend[] {
 			return [{ label: this.entry.title, color: this.entry.color, value: "", type: "area" }];
 		},
@@ -170,30 +214,8 @@ export default defineComponent({
 							label: { show: false },
 							silent: true,
 						},
-						// ring at the goal, value pill at the bottom of the plot
 						markPoint: {
-							data: this.goals.flatMap(([t, soc], i) => {
-								const color = i === 0 ? this.entry.color : colors.muted || "";
-								return [
-									{
-										coord: [t, soc],
-										symbol: "circle",
-										symbolSize: 8,
-										itemStyle: {
-											color: colors.background || "",
-											borderColor: color,
-											borderWidth: 2,
-										},
-										label: { show: false },
-									},
-									{
-										coord: [t, 0],
-										symbolSize: 0,
-										value: soc,
-										label: { backgroundColor: color },
-									},
-								];
-							}),
+							data: [...this.valueMarks, ...this.goalMarks],
 							label: {
 								show: true,
 								position: "top",

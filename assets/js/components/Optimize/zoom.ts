@@ -169,7 +169,47 @@ export default defineComponent({
     horizon: { type: Object as PropType<ZoomRange>, required: true },
   },
   emits: ["update:range"],
+  data() {
+    // a finger or mouse button is down on the chart, option updates wait for its release
+    return { gesture: false, pendingApply: false };
+  },
+  mounted() {
+    window.addEventListener("pointerdown", this.onPointerDown, true);
+    window.addEventListener("pointerup", this.onPointerEnd, true);
+    window.addEventListener("pointercancel", this.onPointerEnd, true);
+  },
+  beforeUnmount() {
+    window.removeEventListener("pointerdown", this.onPointerDown, true);
+    window.removeEventListener("pointerup", this.onPointerEnd, true);
+    window.removeEventListener("pointercancel", this.onPointerEnd, true);
+  },
   methods: {
+    // Writing the dragged range back as an option rebuilds the slider mid-gesture. A mouse
+    // survives that, a touch drag stops after a few millimeters.
+    applyChartOption() {
+      if (this.gesture) {
+        this.pendingApply = true;
+        return;
+      }
+      this.chart?.setOption(
+        (this as unknown as { chartOption: Record<string, unknown> }).chartOption
+      );
+    },
+    onPointerDown(e: PointerEvent) {
+      const el = this.chart?.getDom();
+      this.gesture = !!el && e.target instanceof Node && el.contains(e.target);
+    },
+    onPointerEnd() {
+      if (!this.gesture) return;
+      this.gesture = false;
+      // pointerup is captured before the chart handles the release, rebuilding the slider now
+      // would cut its drag end short
+      setTimeout(() => {
+        if (!this.pendingApply) return;
+        this.pendingApply = false;
+        this.applyChartOption();
+      });
+    },
     onChartInit() {
       const chart = this.chart;
       if (!chart) return;

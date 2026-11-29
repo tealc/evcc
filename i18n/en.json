@@ -2064,7 +2064,9 @@
     "awayEnergy": "Used while away",
     "awayLegend": "Away – {vehicle}",
     "awayRow": "Away",
-    "explainFailed": "Your optimizer could not explain the plan: {error}"
+    "explainFailed": "Your optimizer could not explain the plan: {error}",
+    "range": "Time range",
+    "rangeAll": "All"
   },
   "passwordModal": {
     "empty": "Password should not be empty",

@@ -7,6 +7,7 @@ import {
   labelStepHours,
   presetRanges,
   rangeFromEvent,
+  sliderZoom,
 } from "./zoom";
 
 const H = 3600 * 1000;
@@ -120,5 +121,13 @@ describe("presetRanges", () => {
   test("presets that do not fit are left out", () => {
     expect(presetRanges(horizonOfHours(16)).map((p) => p.hours)).toEqual([12, 16]);
     expect(presetRanges(horizonOfHours(8)).map((p) => p.hours)).toEqual([8]);
+  });
+});
+
+describe("minimum window", () => {
+  test("slider and inside zoom keep two hours", () => {
+    const slider = sliderZoom(horizon, horizon, [0]);
+    expect(slider.minValueSpan).toBe(2 * H);
+    expect(insideZoom(horizon, horizon, [0]).minValueSpan).toBe(2 * H);
   });
 });

@@ -28,6 +28,9 @@ export function clampRange(range: ZoomRange | null, horizon: ZoomRange): ZoomRan
 
 const PRESET_HOURS = [12, 24];
 
+// the narrowest window: the handles stop there instead of closing up or crossing
+const MIN_SPAN_MS = 2 * 3600 * 1000;
+
 // the quick ranges from the plan start: short presets that fit into the horizon, then all of it
 export function presetRanges(horizon: ZoomRange): { hours: number; range: ZoomRange }[] {
   const totalHours = (horizon.end - horizon.start) / 3600000;
@@ -108,6 +111,7 @@ export function insideZoom(
     xAxisIndex,
     ...windowOf(range, horizon),
     filterMode,
+    minValueSpan: MIN_SPAN_MS,
     zoomOnMouseWheel: "ctrl",
     moveOnMouseWheel: "shift",
     moveOnMouseMove: true,
@@ -128,6 +132,7 @@ export function sliderZoom(
     xAxisIndex,
     ...windowOf(range, horizon),
     filterMode,
+    minValueSpan: MIN_SPAN_MS,
     height: SLIDER_HEIGHT,
     bottom: SLIDER_BOTTOM,
     left: 14,

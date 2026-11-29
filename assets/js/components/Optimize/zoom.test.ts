@@ -5,6 +5,7 @@ import {
   insideZoom,
   isZoomed,
   labelStepHours,
+  presetRanges,
   rangeFromEvent,
 } from "./zoom";
 
@@ -100,5 +101,24 @@ describe("insideZoom", () => {
       zoomOnMouseWheel: "ctrl",
       moveOnMouseWheel: "shift",
     });
+  });
+});
+
+describe("presetRanges", () => {
+  const hour = 3600 * 1000;
+  const horizonOfHours = (h: number) => ({ start: 1000, end: 1000 + h * hour });
+
+  test("short presets from the plan start, then the whole horizon", () => {
+    const horizon = horizonOfHours(48);
+    expect(presetRanges(horizon)).toEqual([
+      { hours: 12, range: { start: 1000, end: 1000 + 12 * hour } },
+      { hours: 24, range: { start: 1000, end: 1000 + 24 * hour } },
+      { hours: 48, range: horizon },
+    ]);
+  });
+
+  test("presets that do not fit are left out", () => {
+    expect(presetRanges(horizonOfHours(16)).map((p) => p.hours)).toEqual([12, 16]);
+    expect(presetRanges(horizonOfHours(8)).map((p) => p.hours)).toEqual([8]);
   });
 });

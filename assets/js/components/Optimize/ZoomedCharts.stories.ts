@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import RangeChips from "./RangeChips.vue";
 import ChargeChart from "./ChargeChart.vue";
 import SocChart from "./SocChart.vue";
 import Card from "../Helper/Card.vue";
@@ -42,7 +43,7 @@ data.res.batteries.forEach((b, i) => {
 
 // both charts follow one range
 export const Zoomed: StoryFn<Args> = (args) => ({
-  components: { ChargeChart, SocChart, Card },
+  components: { ChargeChart, SocChart, Card, RangeChips },
   setup() {
     const horizon = horizonOf(timestamp, data.req.time_series.dt);
     const hour = 3600 * 1000;
@@ -69,7 +70,7 @@ export const Zoomed: StoryFn<Args> = (args) => ({
   },
   template: `<div class="container px-0">
     <Card title="Charging Plan" subtitle="kW" edge-to-edge class="box-pull-out mb-4">
-      <template v-if="isZoomed(range, horizon)" #actions><button type="button" class="btn btn-sm btn-link p-0" @click="range = { ...horizon }">Reset zoom</button></template>
+      <template #actions><RangeChips :range="range" :horizon="horizon" @update:range="range = $event" /></template>
       <ChargeChart :range="range" :horizon="horizon" @update:range="range = $event" :evopt="evopt" :battery-details="batteryDetails" :demand-details="demandDetails" :demand-colors="demandColors" :battery-colors="batteryColors" :timestamp="timestamp" />
     </Card>
     <Card title="SoC Projections" subtitle="%" edge-to-edge class="box-pull-out">

@@ -26,6 +26,18 @@ export function clampRange(range: ZoomRange | null, horizon: ZoomRange): ZoomRan
   return start < end ? { start, end } : horizon;
 }
 
+const PRESET_HOURS = [12, 24];
+
+// the quick ranges from the plan start: short presets that fit into the horizon, then all of it
+export function presetRanges(horizon: ZoomRange): { hours: number; range: ZoomRange }[] {
+  const totalHours = (horizon.end - horizon.start) / 3600000;
+  const short = PRESET_HOURS.filter((h) => h < totalHours - 1).map((hours) => ({
+    hours,
+    range: { start: horizon.start, end: horizon.start + hours * 3600000 },
+  }));
+  return [...short, { hours: Math.round(totalHours), range: horizon }];
+}
+
 export function isZoomed(range: ZoomRange, horizon: ZoomRange): boolean {
   return range.start > horizon.start + EPSILON_MS || range.end < horizon.end - EPSILON_MS;
 }

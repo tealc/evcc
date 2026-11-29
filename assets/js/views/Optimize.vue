@@ -56,14 +56,8 @@
 						edge-to-edge
 						class="box-pull-out mb-4"
 					>
-						<template v-if="zoomed" #actions>
-							<button
-								type="button"
-								class="btn btn-sm btn-link p-0"
-								@click="resetZoom"
-							>
-								{{ $t("general.resetZoom") }}
-							</button>
+						<template #actions>
+							<RangeChips :range="range" :horizon="horizon" @update:range="setZoom" />
 						</template>
 						<ChargeChart
 							:evopt="evopt"
@@ -225,6 +219,7 @@ import PlanExplanation from "../components/Optimize/PlanExplanation.vue";
 import { formatCompactJson } from "../components/Optimize/compactJson";
 import { loadpointTitle, type Titled } from "../components/Optimize/chart";
 import { clampRange, horizonOf, isZoomed, type ZoomRange } from "../components/Optimize/zoom";
+import RangeChips from "../components/Optimize/RangeChips.vue";
 import api from "../api";
 import store from "../store";
 import formatter from "../mixins/formatter";
@@ -246,6 +241,7 @@ export default defineComponent({
 		BatteryConfigurationTable,
 		SocChart,
 		ChargeChart,
+		RangeChips,
 		TimeSeriesDataTable,
 		CopyButton,
 		PlanExplanation,

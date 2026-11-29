@@ -17,6 +17,7 @@ import {
 	tooltipTable,
 	type TooltipRow,
 	lineDefaults,
+	markPointLabel,
 } from "../Forecast/echarts";
 import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import type { BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
@@ -57,6 +58,16 @@ interface AwayEntry {
 	energy: number[];
 	id?: string;
 }
+
+interface MarkPoint {
+	coord: [number, number];
+	value: string;
+	label?: { position: "top" | "bottom"; offset: [number, number] };
+}
+
+// share of the window at each end where labels slide inwards, and the shift at the very edge in px
+const EDGE_SHARE = 0.12;
+const EDGE_SHIFT = 44;
 
 // one stacked bar series, data in kW
 interface StackEntry {
@@ -176,6 +187,16 @@ export default defineComponent({
 			);
 			return energyAxisScale(peak * 1000);
 		},
+		// value labels at the peaks inside the visible window
+		solarMarkPoints(): MarkPoint[] {
+			const solar = this.atSlots(this.split(this.evopt.req.time_series.ft).map(this.toKW));
+			return this.peak(solar, "max");
+		},
+		gridMarkPoints(): MarkPoint[] {
+			const grid = this.atSlots(this.gridPower);
+			// import peak above the line, export peak below it
+			return [...this.peak(grid, "max"), ...this.peak(grid, "min")];
+		},
 		chartSeries(): Record<string, unknown>[] {
 			const grid = {
 				name: GRID_LABEL,
@@ -185,6 +206,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.grid || ""),
 				lineStyle: { color: colors.grid || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.grid || "", this.gridMarkPoints),
 			};
 			const solar = {
 				name: SOLAR_LABEL,
@@ -194,6 +216,7 @@ export default defineComponent({
 				smooth: 0.2,
 				...transientHoverDot(colors.forecast || ""),
 				lineStyle: { color: colors.forecast || "", ...lineDefaults },
+				markPoint: markPointLabel(colors.forecast || "", this.solarMarkPoints),
 			};
 			// shaded bands behind the bars, on the time axis so they follow the zoom
 			const away = this.awayEntries.map((e) => ({
@@ -308,6 +331,34 @@ export default defineComponent({
 	methods: {
 		isTouchPassThrough(_x: number, y: number): boolean {
 			return isOnSlider(this.chart?.getHeight() ?? 0, y);
+		},
+		// label for the highest or lowest point in the window, none for a flat or one-sided series
+		peak(points: [number, number][], kind: "max" | "min"): MarkPoint[] {
+			const visible = points.filter(([t]) => t >= this.range.start && t <= this.range.end);
+			if (!visible.length) return [];
+			const values = visible.map(([, v]) => v);
+			const value = kind === "max" ? Math.max(...values) : Math.min(...values);
+			if (kind === "max" ? value <= 0 : value >= 0) return [];
+			const point = visible[values.indexOf(value)]!;
+			return [
+				{
+					coord: point,
+					value: this.formatValue(Math.abs(value)),
+					label: {
+						position: kind === "max" ? "top" : "bottom",
+						offset: [this.edgeShift(point[0]), -2],
+					},
+				},
+			];
+		},
+		// pushes a label inwards near the window edges so it is not clipped by the plot
+		edgeShift(time: number): number {
+			const span = this.range.end - this.range.start;
+			if (span <= 0) return 0;
+			const share = (time - this.range.start) / span;
+			if (share < EDGE_SHARE) return EDGE_SHIFT * (1 - share / EDGE_SHARE);
+			if (share > 1 - EDGE_SHARE) return -EDGE_SHIFT * (1 - (1 - share) / EDGE_SHARE);
+			return 0;
 		},
 		atSlots(values: number[]): [number, number][] {
 			return values.map((v, i) => [this.centers[i] ?? 0, v]);

@@ -34,6 +34,9 @@ The agent develops both evcc (this repo) and the self-hosted optimizer (`tealc/o
    - `PlanExplanation.vue` shows the explain button for a self-hosted optimizer too (`hosted` prop, from `evopt.hosted`), no sponsorship needed. The request already goes to `OPTIMIZER_URI` without the sponsor token, keep it that way.
    - Feedback (thumbs, `/optimize/explain/feedback`), privacy link and the evcc-io issue link are hidden when self-hosted. Errors from the optimizer (e.g. no API key) show as `optimize.explainFailed` in the card.
    - Frontend only.
+7. `Optimizer: value labels in charging plan and SoC charts`
+   - Pills at the solar peak and the grid import and export peaks in the Charging Plan, at the start, end and peak of each SoC chart. Always computed from the visible zoom window, so they follow the zoom.
+   - `markPointLabel` in `Forecast/echarts.ts` takes an optional label position (`top`, `bottom`).
 
 Keep fork commits few and focused, so rebasing stays cheap. New fork work gets its own commit. Fixes to an existing fork feature are folded into that commit: `git commit --fixup=<sha>`, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash upstream/master`.
 

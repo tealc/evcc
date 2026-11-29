@@ -21,6 +21,7 @@ The agent develops both evcc (this repo) and the self-hosted optimizer (`tealc/o
    - The Charging Plan uses the same time x axis as the SoC charts, so equal times line up in all charts.
    - Touch: `attachTouchTooltipGate` in `assets/js/utils/swipe.ts` swallows touch events before ECharts sees them, except for gestures that start on the slider (`isTouchPassThrough`, `isOnSlider` in `zoom.ts`). So the slider works by touch, pinch and drag inside the plot do not.
    - The slider is 44 px high with round handles and a data shadow, sized for a thumb.
+   - `zoomChart` (`zoom.ts`) holds back option updates while a pointer is down on the chart. Writing the dragged range back as an option rebuilds the slider mid-gesture, a mouse survives that, a touch drag then stops after a few millimeters.
    - Main files: `assets/js/components/Optimize/{zoom.ts,ChargeChart.vue,SocChart.vue,chart.ts}`, `assets/js/mixins/formatter.ts` (`fmtSlotTitle`, `fmtPointTitle`).
 2. `Vehicle absences: per-vehicle absence windows for the optimizer`
    - Absence windows per vehicle (`api/absence.go`), stored with the vehicle settings, API `POST /api/vehicles/{name}/absences`.

@@ -2037,7 +2037,9 @@
     "awayEnergy": "Verbrauch unterwegs",
     "awayLegend": "Abwesend – {vehicle}",
     "awayRow": "Abwesend",
-    "explainFailed": "Dein Optimizer konnte den Plan nicht erklären: {error}"
+    "explainFailed": "Dein Optimizer konnte den Plan nicht erklären: {error}",
+    "range": "Zeitraum",
+    "rangeAll": "Alles"
   },
   "passwordModal": {
     "empty": "Passwort darf nicht leer sein",

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -132,4 +133,14 @@ func TestAbsenceExpired(t *testing.T) {
 	assert.True(t, Absence{From: "2026-12-24T08:00:00+01:00", To: "2026-12-27T18:00:00+01:00"}.Expired(now))
 	assert.False(t, Absence{From: "2026-12-24T08:00:00+01:00", To: "2026-12-29T18:00:00+01:00"}.Expired(now))
 	assert.False(t, Absence{Repeat: true}.Expired(now))
+}
+
+func TestAbsenceCommentLength(t *testing.T) {
+	a := Absence{Id: "a", Occasion: "work", Repeat: true, Weekdays: []int{1}, Start: "08:00", End: "10:00", Tz: "Europe/Berlin"}
+
+	a.Comment = strings.Repeat("ä", AbsenceCommentMaxLen)
+	assert.NoError(t, a.Validate())
+
+	a.Comment += "x"
+	assert.Error(t, a.Validate())
 }

@@ -1652,6 +1652,8 @@
       "absences": {
         "add": "Add absence",
         "cancel": "Cancel",
+        "comment": "Comment",
+        "commentHelp": "Only a note for you, does not affect planning.",
         "description": "When is the vehicle usually away? Charging is planned around these times. Goals are not affected.",
         "energy": "Expected consumption",
         "energyHelp": "Energy used while away. Leave empty if unknown.",

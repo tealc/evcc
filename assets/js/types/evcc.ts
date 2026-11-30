@@ -1373,6 +1373,8 @@ export interface Absence {
   tz: string;
   /** Expected energy used while away in kWh. 0 is unknown. */
   energy: number;
+  /** Optional note, up to 100 characters. */
+  comment?: string;
 }
 
 /** Occasion preset of an absence. */

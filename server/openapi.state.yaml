@@ -1835,6 +1835,9 @@ components:
         energy:
           description: Expected energy used while away in kWh. 0 is unknown.
           type: number
+        comment:
+          description: Optional note, up to 100 characters.
+          type: string
       required:
         - id
         - active

@@ -11,6 +11,8 @@ export const OCCASIONS: { value: AbsenceOccasion; icon: string; color: string }[
   { value: "other", icon: "threedotshorizontal", color: "var(--evcc-gray)" },
 ];
 
+export const COMMENT_MAX_LENGTH = 100;
+
 export const MINUTES_PER_DAY = 24 * 60;
 export const DAY_MS = MINUTES_PER_DAY * 60 * 1000;
 
@@ -100,6 +102,8 @@ export function normalizeAbsence(a: Absence): Absence {
     tz: a.tz,
     energy: a.energy && a.energy > 0 ? a.energy : 0,
   };
+  const comment = (a.comment || "").trim();
+  if (comment) result.comment = comment;
   if (a.repeat) {
     result.weekdays = [...(a.weekdays || [])].sort((x, y) => x - y);
     result.start = a.start;
@@ -236,6 +240,26 @@ function inRepeating(a: Absence, weekday: number, minutes: number): boolean {
     const offset = (t - s + WEEK) % WEEK;
     return offset > 0 && offset < duration;
   });
+}
+
+/** comment of the first active absence that covers the time, start inclusive, end exclusive */
+export function absenceCommentAt(absences: Absence[], time: number): string {
+  const date = new Date(time);
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  const hit = absences.find((a) => {
+    if (!a.active || !a.comment) return false;
+    if (a.repeat) {
+      const start = parseTime(a.start || "");
+      return inRepeating(a, date.getDay(), minutes) || startsAt(a, date.getDay(), start, minutes);
+    }
+    if (!a.from || !a.to) return false;
+    return time >= new Date(a.from).getTime() && time < new Date(a.to).getTime();
+  });
+  return hit?.comment || "";
+}
+
+function startsAt(a: Absence, weekday: number, start: number, minutes: number): boolean {
+  return minutes === start && (a.weekdays || []).includes(weekday);
 }
 
 /** goal time is strictly inside an active absence */

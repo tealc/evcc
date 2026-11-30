@@ -67,6 +67,7 @@
 							:timestamp="evopt.details.timestamp[0]"
 							:battery-colors="batteryColors"
 							:device-colors="deviceColors"
+							:absences="absences"
 							:range="range"
 							:horizon="horizon"
 							@update:range="setZoom"
@@ -227,6 +228,7 @@ import { resolveColors, deviceColorMap, batteryColor } from "../colors";
 import {
 	CURRENCY,
 	OPTIMIZER_AUTOMATIC,
+	type Absence,
 	type BatteryDetail,
 	type DemandDetail,
 	type EvOptExplanation,
@@ -306,6 +308,12 @@ export default defineComponent({
 		},
 		deviceColors() {
 			return deviceColorMap(store.state.deviceColors);
+		},
+		absences(): Record<string, Absence[]> {
+			const vehicles = store.state.vehicles || {};
+			return Object.fromEntries(
+				Object.entries(vehicles).map(([name, v]) => [name, v.absences || []])
+			);
 		},
 		batteryDetails(): BatteryDetail[] {
 			return this.evopt?.details?.batteryDetails || [];

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Absence } from "@/types/evcc";
 import {
+  absenceCommentAt,
   addAbsence,
   dateInAbsence,
   laneBlocks,
@@ -226,5 +227,43 @@ describe("absence vehicle without connected vehicle", () => {
     } finally {
       if (original) Object.defineProperty(window, "localStorage", original);
     }
+  });
+});
+
+describe("absenceCommentAt", () => {
+  const base = { id: "a", active: true, occasion: "work", tz: "Europe/Berlin", energy: 0 } as const;
+  const weekly = {
+    ...base,
+    repeat: true,
+    weekdays: [1],
+    start: "08:00",
+    end: "10:00",
+    comment: "Büro",
+  } as Absence;
+  const at = (h: number, m = 0) => new Date(2026, 11, 7, h, m).getTime(); // Monday
+
+  test("weekly: start inclusive, end exclusive", () => {
+    expect(absenceCommentAt([weekly], at(8))).toBe("Büro");
+    expect(absenceCommentAt([weekly], at(9, 45))).toBe("Büro");
+    expect(absenceCommentAt([weekly], at(10))).toBe("");
+    expect(absenceCommentAt([weekly], at(7, 45))).toBe("");
+  });
+
+  test("one-time and inactive", () => {
+    const once = {
+      ...base,
+      repeat: false,
+      from: new Date(at(8)).toISOString(),
+      to: new Date(at(12)).toISOString(),
+      comment: "Oma",
+    } as Absence;
+    expect(absenceCommentAt([once], at(8))).toBe("Oma");
+    expect(absenceCommentAt([once], at(12))).toBe("");
+    expect(absenceCommentAt([{ ...once, active: false }], at(9))).toBe("");
+  });
+
+  test("normalize trims and drops empty comments", () => {
+    expect(normalizeAbsence({ ...weekly, comment: "  x " }).comment).toBe("x");
+    expect(normalizeAbsence({ ...weekly, comment: "  " }).comment).toBeUndefined();
   });
 });

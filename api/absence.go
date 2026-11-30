@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 )
 
 // AbsenceOccasions are the allowed absence occasions
@@ -23,6 +24,7 @@ type Absence struct {
 	To       string  `json:"to,omitempty"`       // one-time only, RFC3339
 	Tz       string  `json:"tz"`                 // timezone in IANA format, used for repeat
 	Energy   float64 `json:"energy"`             // expected energy used while away in kWh, 0 = unknown
+	Comment  string  `json:"comment,omitempty"`  // optional note, at most AbsenceCommentMaxLen characters
 }
 
 // AbsenceInterval is a concrete occurrence of an absence
@@ -30,6 +32,9 @@ type AbsenceInterval struct {
 	Start, End time.Time
 	Energy     float64 // kWh
 }
+
+// AbsenceCommentMaxLen is the maximum comment length in characters
+const AbsenceCommentMaxLen = 100
 
 const absenceAlignment = 15 * time.Minute
 
@@ -76,6 +81,10 @@ func (a Absence) Validate() error {
 
 	if a.Energy < 0 {
 		return fmt.Errorf("invalid energy: %v", a.Energy)
+	}
+
+	if utf8.RuneCountInString(a.Comment) > AbsenceCommentMaxLen {
+		return fmt.Errorf("comment longer than %d characters", AbsenceCommentMaxLen)
 	}
 
 	if _, err := time.LoadLocation(a.Tz); err != nil {

@@ -20,10 +20,12 @@ import {
 	markPointLabel,
 } from "../Forecast/echarts";
 import type { EvoptData } from "./TimeSeriesDataTable.vue";
-import type { BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
+import type { Absence, BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
+import { absenceCommentAt } from "../ChargingPlans/absences";
 import formatter, { POWER_UNIT } from "@/mixins/formatter";
 import colors from "@/colors";
 import { is12hFormat } from "@/units";
+import escapeHtml from "@/utils/escapeHtml";
 import { energyAxisScale, type EnergyAxisScale } from "@/utils/energyAxis";
 import LegendList from "../Sessions/LegendList.vue";
 import type { Legend } from "../Sessions/types";
@@ -56,6 +58,7 @@ interface AwayEntry {
 	slots: boolean[];
 	// Wh per chart slot
 	energy: number[];
+	name: string;
 	id?: string;
 }
 
@@ -107,6 +110,8 @@ export default defineComponent({
 			default: () => [],
 		},
 		deviceColors: { type: Object as PropType<DeviceColors>, default: () => ({}) },
+		// absences per vehicle name, only used for the comment in the tooltip
+		absences: { type: Object as PropType<Record<string, Absence[]>>, default: () => ({}) },
 	},
 	computed: {
 		consumptionLabel(): string {
@@ -149,6 +154,7 @@ export default defineComponent({
 						ranges,
 						slots: awaySlots(detail.cAvail, dt),
 						energy: this.split(detail.eAway || []),
+						name: detail.name,
 						id: detail.type === "vehicle" ? loadpointTitle(detail) : undefined,
 					},
 				];
@@ -418,10 +424,15 @@ export default defineComponent({
 				.forEach((e) => {
 					const wh = e.energy[index] || 0;
 					const away = this.$t("optimize.away");
+					const comment = absenceCommentAt(
+						this.absences[e.name] || [],
+						this.times[index]!
+					);
 					rows.push({
 						name: e.title,
 						values: [wh > 0 ? `${away} · ${this.fmtWh(wh, POWER_UNIT.AUTO)}` : away],
 					});
+					if (comment) rows.push({ name: "", values: [`<i>${escapeHtml(comment)}</i>`] });
 				});
 			return tooltipTable(head, rows);
 		},

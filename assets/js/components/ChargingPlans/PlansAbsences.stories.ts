@@ -20,6 +20,7 @@ const absences: Absence[] = [
     end: "17:15",
     tz: "Europe/Berlin",
     energy: 8,
+    comment: "Homeoffice-Tag donnerstags prüfen",
   },
   {
     id: "sport",
@@ -40,6 +41,7 @@ const absences: Absence[] = [
     to: inDays(4, 12),
     tz: "Europe/Berlin",
     energy: 35,
+    comment: "Oma in Hamburg, Hin- und Rückfahrt",
   },
   {
     id: "school",

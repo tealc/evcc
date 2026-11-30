@@ -26,6 +26,13 @@
 					<small class="evcc-gray text-truncate" data-testid="absence-summary">
 						{{ summary }}
 					</small>
+					<small
+						v-if="absence.comment"
+						class="fst-italic text-truncate"
+						data-testid="absence-comment"
+					>
+						{{ absence.comment }}
+					</small>
 				</span>
 			</button>
 			<div v-if="!isNew" class="form-check form-switch m-0">
@@ -181,6 +188,29 @@
 				<div class="form-text">{{ $t("main.chargingPlan.absences.energyHelp") }}</div>
 			</div>
 
+			<div class="mb-3">
+				<label :for="formId('comment')" class="form-label">
+					{{ $t("main.chargingPlan.absences.comment") }}
+					<small class="evcc-gray"
+						>({{ $t("main.chargingPlan.absences.optional") }})</small
+					>
+				</label>
+				<input
+					:id="formId('comment')"
+					v-model="draft.comment"
+					type="text"
+					class="form-control"
+					:maxlength="commentMaxLength"
+					data-testid="absence-comment-input"
+				/>
+				<div class="d-flex justify-content-between form-text">
+					<span>{{ $t("main.chargingPlan.absences.commentHelp") }}</span>
+					<span class="text-nowrap ms-2">
+						{{ (draft.comment || "").length }} / {{ commentMaxLength }}
+					</span>
+				</div>
+			</div>
+
 			<div class="d-flex align-items-center gap-2">
 				<button
 					v-if="!isNew"
@@ -221,6 +251,7 @@ import AbsenceIcon from "./AbsenceIcon.vue";
 import deepClone from "@/utils/deepClone";
 import type { Absence, AbsenceOccasion, SelectOption } from "@/types/evcc";
 import {
+	COMMENT_MAX_LENGTH,
 	DAY_MS,
 	OCCASIONS,
 	floorQuarter,
@@ -267,6 +298,7 @@ export default defineComponent({
 			fromLocal: "",
 			toLocal: "",
 			occasions: OCCASIONS,
+			commentMaxLength: COMMENT_MAX_LENGTH,
 		};
 	},
 	computed: {

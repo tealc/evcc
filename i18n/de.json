@@ -1652,6 +1652,8 @@
       "absences": {
         "add": "Abwesenheit hinzufügen",
         "cancel": "Abbrechen",
+        "comment": "Kommentar",
+        "commentHelp": "Nur eine Notiz für dich, ändert die Planung nicht.",
         "description": "Wann ist das Fahrzeug üblicherweise unterwegs? Das Laden wird um diese Zeiten herum geplant. Ladeziele bleiben unverändert.",
         "energy": "Erwarteter Verbrauch",
         "energyHelp": "Energie, die unterwegs verbraucht wird. Leer lassen, wenn unbekannt.",

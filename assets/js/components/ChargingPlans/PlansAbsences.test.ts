@@ -56,6 +56,17 @@ describe("PlansAbsences", () => {
     expect(emitted.map((a) => a.id)).toEqual(["a"]);
   });
 
+  test("comment is shown in the list and saved trimmed", async () => {
+    const list = ABSENCES.map((a) => (a.id === "b" ? { ...a, comment: "Training" } : a));
+    const wrapper = mount(PlansAbsences, { props: { absences: list } });
+    expect(wrapper.find('[data-testid="absence-comment"]').text()).toBe("Training");
+    await wrapper.findAll('[data-testid="absence-toggle"]')[0]!.trigger("click");
+    await wrapper.find('[data-testid="absence-comment-input"]').setValue("  Büro  ");
+    await wrapper.find('[data-testid="absence-form"]').trigger("submit");
+    const emitted = wrapper.emitted("updated")?.[0]?.[0] as Absence[];
+    expect(emitted.map((a) => a.comment)).toEqual(["Büro", "Training"]);
+  });
+
   test("adding saves a new entry appended to the list", async () => {
     const wrapper = mount(PlansAbsences, { props: { absences: ABSENCES } });
     await wrapper.find('[data-testid="absence-add"]').trigger("click");

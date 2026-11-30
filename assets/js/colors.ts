@@ -20,6 +20,8 @@ const colors: {
   border: string | null;
   self: string | null;
   grid: string | null;
+  gridImport: string | null;
+  gridExport: string | null;
   co2PerKWh: string | null;
   pricePerKWh: string | null;
   price: string | null;
@@ -40,6 +42,8 @@ const colors: {
   border: null,
   self: null,
   grid: null,
+  gridImport: null,
+  gridExport: null,
   co2PerKWh: null,
   pricePerKWh: null,
   price: null,
@@ -168,6 +172,8 @@ export function updateCssColors() {
   colors.border = get("--bs-border-color-translucent");
   colors.self = get("--evcc-self");
   colors.grid = get("--evcc-grid");
+  colors.gridImport = get("--evcc-grid-import");
+  colors.gridExport = get("--evcc-grid-export");
   colors.price = get("--evcc-price");
   colors.co2 = get("--evcc-co2");
   colors.temperature = get("--evcc-temperature");

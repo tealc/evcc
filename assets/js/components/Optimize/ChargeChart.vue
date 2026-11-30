@@ -46,6 +46,7 @@ import {
 import zoomChart, { insideZoom, isOnSlider, labelStepHours, sliderZoom } from "./zoom";
 
 const GRID_LABEL = "Grid Power";
+const GRID_ID = "grid-power";
 const SOLAR_LABEL = "Solar Forecast";
 
 // away bands of one vehicle
@@ -65,7 +66,7 @@ interface AwayEntry {
 interface MarkPoint {
 	coord: [number, number];
 	value: string;
-	label?: { position: "top" | "bottom"; offset: [number, number] };
+	label?: { position: "top" | "bottom"; offset: [number, number]; backgroundColor?: string };
 }
 
 // share of the window at each end where labels slide inwards, and the shift at the very edge in px
@@ -116,6 +117,12 @@ export default defineComponent({
 	computed: {
 		consumptionLabel(): string {
 			return this.$t("energy.group.consumer");
+		},
+		importColor(): string {
+			return colors.gridImport || "";
+		},
+		exportColor(): string {
+			return colors.gridExport || "";
 		},
 		consumptionColor(): string {
 			return colors.muted || "";
@@ -201,18 +208,51 @@ export default defineComponent({
 		gridMarkPoints(): MarkPoint[] {
 			const grid = this.atSlots(this.gridPower);
 			// import peak above the line, export peak below it
-			return [...this.peak(grid, "max"), ...this.peak(grid, "min")];
+			return [
+				...this.peak(grid, "max", this.importColor),
+				...this.peak(grid, "min", this.exportColor),
+			];
+		},
+		// dot and line colors follow the side of zero, the emphasis must not set a line color
+		gridHoverDot(): Record<string, unknown> {
+			const color = ({ value }: { value: [number, number] }) =>
+				value[1] > 0 ? this.importColor : this.exportColor;
+			return {
+				...transientHoverDot(this.importColor),
+				emphasis: {
+					disabled: false,
+					scale: false,
+					lineStyle: { ...lineDefaults },
+					itemStyle: { color, borderColor: color, borderWidth: 2, opacity: 1 },
+				},
+			};
+		},
+		// import above zero, export below it. Finite piece bounds are needed, echarts builds no
+		// gradient from open ones. The series sets no line color, that would win over the map
+		gridVisualMap(): Record<string, unknown> {
+			const bound = 2 * Math.max(0, ...this.gridPower.map(Math.abs)) + 1;
+			return {
+				show: false,
+				type: "piecewise",
+				dimension: 1,
+				seriesId: [GRID_ID],
+				pieces: [
+					{ gt: 0, lte: bound, color: this.importColor },
+					{ gte: -bound, lte: 0, color: this.exportColor },
+				],
+			};
 		},
 		chartSeries(): Record<string, unknown>[] {
 			const grid = {
+				id: GRID_ID,
 				name: GRID_LABEL,
 				type: "line",
 				z: 4,
 				data: this.atSlots(this.gridPower),
 				smooth: 0.2,
-				...transientHoverDot(colors.grid || ""),
-				lineStyle: { color: colors.grid || "", ...lineDefaults },
-				markPoint: markPointLabel(colors.grid || "", this.gridMarkPoints),
+				...this.gridHoverDot,
+				lineStyle: { ...lineDefaults },
+				markPoint: markPointLabel(this.importColor, this.gridMarkPoints),
 			};
 			const solar = {
 				name: SOLAR_LABEL,
@@ -310,12 +350,14 @@ export default defineComponent({
 							this.fmtW(v * 1000, this.axisScale.unit, false, this.axisScale.digits),
 					},
 				}),
+				visualMap: this.gridVisualMap,
 				series: this.chartSeries,
 			};
 		},
 		legends(): Legend[] {
 			const legends: Legend[] = [
-				{ label: GRID_LABEL, color: colors.grid || "", value: "", type: "line" },
+				{ label: "Grid Import", color: this.importColor, value: "", type: "line" },
+				{ label: "Grid Export", color: this.exportColor, value: "", type: "line" },
 				{ label: SOLAR_LABEL, color: colors.forecast || "", value: "", type: "line" },
 				...this.stackEntries.map((e) => ({
 					label: e.label,
@@ -339,7 +381,11 @@ export default defineComponent({
 			return isOnSlider(this.chart?.getHeight() ?? 0, y);
 		},
 		// label for the highest or lowest point in the window, none for a flat or one-sided series
-		peak(points: [number, number][], kind: "max" | "min"): MarkPoint[] {
+		peak(
+			points: [number, number][],
+			kind: "max" | "min",
+			backgroundColor?: string
+		): MarkPoint[] {
 			const visible = points.filter(([t]) => t >= this.range.start && t <= this.range.end);
 			if (!visible.length) return [];
 			const values = visible.map(([, v]) => v);
@@ -353,6 +399,7 @@ export default defineComponent({
 					label: {
 						position: kind === "max" ? "top" : "bottom",
 						offset: [this.edgeShift(point[0]), -2],
+						backgroundColor,
 					},
 				},
 			];

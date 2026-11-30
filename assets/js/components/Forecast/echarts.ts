@@ -14,6 +14,7 @@ import {
   AxisPointerComponent,
   DataZoomInsideComponent,
   DataZoomSliderComponent,
+  VisualMapComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 
@@ -29,6 +30,7 @@ echarts.use([
   GraphicComponent,
   DataZoomInsideComponent,
   DataZoomSliderComponent,
+  VisualMapComponent,
   SVGRenderer,
 ]);
 
@@ -39,7 +41,11 @@ export function markPointLabel(
   data: {
     coord: [number, number];
     value: string;
-    label?: { offset?: [number, number]; position?: "top" | "bottom" };
+    label?: {
+      offset?: [number, number];
+      position?: "top" | "bottom";
+      backgroundColor?: string;
+    };
   }[],
   startDate?: Date,
   endDate?: Date

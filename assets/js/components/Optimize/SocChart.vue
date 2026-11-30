@@ -105,7 +105,13 @@ export default defineComponent({
 						coord: [t, 0],
 						symbolSize: 0,
 						value: soc,
-						label: { backgroundColor: color },
+						// outlined, so goals do not look like the filled value pills
+						label: {
+							color,
+							backgroundColor: colors.background || "",
+							borderColor: color,
+							borderWidth: 1.5,
+						},
 					},
 				];
 			});

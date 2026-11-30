@@ -76,7 +76,15 @@ func (t *Tibber) run(done chan error) {
 		"id": graphql.ID(t.homeID),
 	}
 
-	for tick := time.Tick(time.Hour); ; <-tick {
+	var (
+		wait        time.Duration
+		hasTomorrow bool
+	)
+
+	for {
+		<-time.After(wait)
+		wait = tibberInterval(time.Now(), hasTomorrow)
+
 		var res struct {
 			Viewer struct {
 				Home struct {
@@ -103,8 +111,40 @@ func (t *Tibber) run(done chan error) {
 		pi := res.Viewer.Home.CurrentSubscription.PriceInfo
 		data := append(t.rates(pi.Today), t.rates(pi.Tomorrow)...)
 
+		hasTomorrow = len(pi.Tomorrow) > 0
+		wait = tibberInterval(time.Now(), hasTomorrow)
+
 		mergeRates(t.data, data)
 		once.Do(func() { close(done) })
+	}
+}
+
+// tibberInterval returns the wait until the next poll. Tibber publishes next day prices
+// in the early afternoon, so poll every 15 minutes between 13:00 and 15:00 until they are available.
+func tibberInterval(now time.Time, hasTomorrow bool) time.Duration {
+	const (
+		interval    = time.Hour
+		windowStart = 13
+		windowEnd   = 15
+		step        = 15
+	)
+
+	if hasTomorrow {
+		return interval
+	}
+
+	y, m, d := now.Date()
+	start := time.Date(y, m, d, windowStart, 0, 0, 0, now.Location())
+	end := time.Date(y, m, d, windowEnd, 0, 0, 0, now.Location())
+
+	switch {
+	case now.Before(start):
+		return min(interval, start.Sub(now))
+	case now.Before(end):
+		next := time.Date(y, m, d, now.Hour(), (now.Minute()/step+1)*step, 0, 0, now.Location())
+		return min(interval, next.Sub(now))
+	default:
+		return interval
 	}
 }
 

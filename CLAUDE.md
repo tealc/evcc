@@ -42,6 +42,10 @@ The agent develops both evcc (this repo) and the self-hosted optimizer (`tealc/o
 8. `Optimizer: range chips for the charging plan`
    - `RangeChips.vue` in the Charging Plan card header: 12 h and 24 h from the plan start (only those that fit), then "All" for the whole horizon, which is also the reset. 44 px high, the active chip follows the zoom. The SoC card keeps its `Reset zoom` link.
    - `presetRanges` in `zoom.ts`.
+9. `Optimizer: grid import and export colors in the charging plan`
+   - The Grid Power line is red while importing and blue while exporting, switching at zero. Done with an ECharts `visualMap` (piecewise, `seriesId`) on the grid series, colors from `--evcc-grid-import` / `--evcc-grid-export` (`colors.gridImport`, `colors.gridExport`).
+   - The pieces need finite bounds (open ones crash echarts' line gradient) and the series must not set `lineStyle.color`. `VisualMapComponent` is registered in `Forecast/echarts.ts`.
+   - Peak pills and hover dot follow the side, the legend lists Grid Import and Grid Export. Consumption stays gray.
 
 Keep fork commits few and focused, so rebasing stays cheap. New fork work gets its own commit. Fixes to an existing fork feature are folded into that commit: `git commit --fixup=<sha>`, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash upstream/master`.
 

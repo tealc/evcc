@@ -1,5 +1,6 @@
 import { mount, config } from "@vue/test-utils";
 import { describe, expect, test } from "vite-plus/test";
+import colors from "@/colors";
 import ChargeChart from "./ChargeChart.vue";
 import { horizonOf } from "./zoom";
 import {
@@ -14,6 +15,11 @@ import {
 
 config.global.mocks["$i18n"] = { locale: "en" };
 config.global.mocks["$t"] = (a: any) => a;
+
+// no stylesheet in tests, echarts needs real colors to build the grid line gradient
+colors.gridImport = "#e5484d";
+colors.muted = "#93949e";
+colors.gridExport = "#2f7de1";
 
 const data = evopt([home]);
 const horizon = horizonOf(timestamps[0]!, data.req.time_series.dt);
@@ -68,5 +74,32 @@ describe("ChargeChart absences", () => {
     expect(html(6)).toContain("Garage (ID.3)"); // 07:30
     expect(html(6)).toContain("optimize.away");
     expect(html(2)).not.toContain("optimize.away");
+  });
+});
+
+describe("ChargeChart grid colors", () => {
+  test("grid line colored by import and export, legend lists both", () => {
+    const wrapper = mount(ChargeChart, {
+      props: props(false),
+      global: { stubs: { LegendList: true } },
+    });
+    const vm = wrapper.vm as any;
+    const { visualMap, series } = vm.chartOption;
+    const grid = series.find((s: any) => s.id === "grid-power");
+    expect(visualMap.seriesId).toEqual(["grid-power"]);
+    expect(visualMap.pieces).toHaveLength(3);
+    // the idle piece keeps a visible baseline instead of hiding the line
+    expect(visualMap.pieces[1].color).toBe(vm.idleColor);
+    expect(vm.idleColor).not.toBe("");
+    // open pieces crash echarts' line gradient, a series line color would override the map
+    expect(visualMap.pieces.every((p: any) => Number.isFinite(p.lte))).toBe(true);
+    expect(grid.lineStyle.color).toBeUndefined();
+    // hover must not repaint the whole line in one color
+    expect(grid.emphasis.lineStyle.color).toBeUndefined();
+
+    const labels = vm.legends.map((l: any) => l.label);
+    expect(labels).toContain("Grid Import");
+    expect(labels).toContain("Grid Export");
+    expect(labels).not.toContain("Grid Power");
   });
 });

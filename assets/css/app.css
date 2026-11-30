@@ -36,6 +36,8 @@
 	--bs-gray-brighter: #f9f9fb;
 
 	--evcc-grid: var(--bs-gray-dark);
+	--evcc-grid-import: #e5484d;
+	--evcc-grid-export: #2f7de1;
 	--evcc-self: var(--evcc-dark-green);
 	--evcc-pv: var(--evcc-dark-green);
 	--evcc-battery: var(--evcc-darker-green);
@@ -118,6 +120,8 @@
 
 :root.dark {
 	--evcc-grid: var(--bs-gray-medium);
+	--evcc-grid-import: #ff6b70;
+	--evcc-grid-export: #5aa2ff;
 	--evcc-export: var(--evcc-yellow);
 	--evcc-export-contrast: var(--evcc-yellow);
 	--evcc-background: var(--bs-gray-deep);

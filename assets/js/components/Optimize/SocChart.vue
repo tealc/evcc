@@ -130,11 +130,25 @@ export default defineComponent({
 			const span = this.range.end - this.range.start;
 			const free = (i: number) =>
 				[0, last].every((j) => Math.abs(series[i]![0] - series[j]![0]) >= span * 0.2);
-			if (peak > 0 && peak < last && series[peak]![1] > 0 && free(peak)) {
+			// an extreme within 2 points of the start or end value would only repeat it
+			const startValue = series[0]![1];
+			const endValue = series[last]![1];
+			const peakValue = series[peak]![1];
+			if (
+				peak > 0 &&
+				peak < last &&
+				peakValue > Math.max(startValue, endValue) + 2 &&
+				free(peak)
+			) {
 				marks.push([peak, "top"]);
 			}
 			const lowValue = series[low]![1];
-			if (low > 0 && low < last && lowValue < series[peak]![1] && free(low)) {
+			if (
+				low > 0 &&
+				low < last &&
+				lowValue < Math.min(startValue, endValue) - 2 &&
+				free(low)
+			) {
 				// a pill below a low point would run into the axis labels
 				marks.push([low, lowValue < 30 ? "top" : "bottom"]);
 			}

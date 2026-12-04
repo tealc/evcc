@@ -47,6 +47,8 @@ import zoomChart, { insideZoom, isOnSlider, labelStepHours, sliderZoom } from ".
 
 const GRID_LABEL = "Grid Power";
 const GRID_ID = "grid-power";
+// below this the grid line counts as idle and is not drawn
+const GRID_IDLE_KW = 0.05;
 const SOLAR_LABEL = "Solar Forecast";
 
 // away bands of one vehicle
@@ -237,8 +239,10 @@ export default defineComponent({
 				dimension: 1,
 				seriesId: [GRID_ID],
 				pieces: [
-					{ gt: 0, lte: bound, color: this.importColor },
-					{ gte: -bound, lte: 0, color: this.exportColor },
+					{ gt: GRID_IDLE_KW, lte: bound, color: this.importColor },
+					// around zero the line is hidden
+					{ gt: -GRID_IDLE_KW, lte: GRID_IDLE_KW, color: "rgba(0,0,0,0)" },
+					{ gte: -bound, lte: -GRID_IDLE_KW, color: this.exportColor },
 				],
 			};
 		},

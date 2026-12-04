@@ -86,7 +86,7 @@ describe("ChargeChart grid colors", () => {
     const { visualMap, series } = vm.chartOption;
     const grid = series.find((s: any) => s.id === "grid-power");
     expect(visualMap.seriesId).toEqual(["grid-power"]);
-    expect(visualMap.pieces).toHaveLength(2);
+    expect(visualMap.pieces).toHaveLength(3);
     // open pieces crash echarts' line gradient, a series line color would override the map
     expect(visualMap.pieces.every((p: any) => Number.isFinite(p.lte))).toBe(true);
     expect(grid.lineStyle.color).toBeUndefined();

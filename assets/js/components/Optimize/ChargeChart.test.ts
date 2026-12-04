@@ -18,6 +18,7 @@ config.global.mocks["$t"] = (a: any) => a;
 
 // no stylesheet in tests, echarts needs real colors to build the grid line gradient
 colors.gridImport = "#e5484d";
+colors.muted = "#93949e";
 colors.gridExport = "#2f7de1";
 
 const data = evopt([home]);
@@ -87,6 +88,9 @@ describe("ChargeChart grid colors", () => {
     const grid = series.find((s: any) => s.id === "grid-power");
     expect(visualMap.seriesId).toEqual(["grid-power"]);
     expect(visualMap.pieces).toHaveLength(3);
+    // the idle piece keeps a visible baseline instead of hiding the line
+    expect(visualMap.pieces[1].color).toBe(vm.idleColor);
+    expect(vm.idleColor).not.toBe("");
     // open pieces crash echarts' line gradient, a series line color would override the map
     expect(visualMap.pieces.every((p: any) => Number.isFinite(p.lte))).toBe(true);
     expect(grid.lineStyle.color).toBeUndefined();

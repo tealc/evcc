@@ -23,7 +23,7 @@ import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import type { Absence, BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
 import { absenceCommentAt } from "../ChargingPlans/absences";
 import formatter, { POWER_UNIT } from "@/mixins/formatter";
-import colors from "@/colors";
+import colors, { setAlpha } from "@/colors";
 import { is12hFormat } from "@/units";
 import escapeHtml from "@/utils/escapeHtml";
 import { energyAxisScale, type EnergyAxisScale } from "@/utils/energyAxis";
@@ -47,6 +47,8 @@ import zoomChart, { insideZoom, isOnSlider, labelStepHours, sliderZoom } from ".
 
 const GRID_LABEL = "Grid Power";
 const GRID_ID = "grid-power";
+// below this the grid line counts as idle and is drawn gray
+const GRID_IDLE_KW = 0.05;
 const SOLAR_LABEL = "Solar Forecast";
 
 // away bands of one vehicle
@@ -123,6 +125,9 @@ export default defineComponent({
 		},
 		exportColor(): string {
 			return colors.gridExport || "";
+		},
+		idleColor(): string {
+			return setAlpha(colors.muted, "73") || "";
 		},
 		consumptionColor(): string {
 			return colors.muted || "";
@@ -237,8 +242,10 @@ export default defineComponent({
 				dimension: 1,
 				seriesId: [GRID_ID],
 				pieces: [
-					{ gt: 0, lte: bound, color: this.importColor },
-					{ gte: -bound, lte: 0, color: this.exportColor },
+					{ gt: GRID_IDLE_KW, lte: bound, color: this.importColor },
+					// idle: a dimmed gray line stays as the zero baseline
+					{ gt: -GRID_IDLE_KW, lte: GRID_IDLE_KW, color: this.idleColor },
+					{ gte: -bound, lte: -GRID_IDLE_KW, color: this.exportColor },
 				],
 			};
 		},

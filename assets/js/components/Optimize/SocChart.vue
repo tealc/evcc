@@ -87,20 +87,33 @@ export default defineComponent({
 		},
 		// ring at the goal, value pill at the bottom of the plot
 		goalMarks(): Record<string, unknown>[] {
+			const visible = this.socSeries.filter(
+				([t]) => t >= this.range.start && t <= this.range.end
+			);
+			const ends = [visible[0], visible[visible.length - 1]].filter((p) => p !== undefined);
+			const span = this.range.end - this.range.start;
+			// a start or end pill next to the goal already shows the same value
+			const repeatsEnd = (t: number, soc: number) =>
+				ends.some(
+					([et, esoc]) =>
+						Math.abs(et - t) < span * 0.2 && Math.round(esoc) === Math.round(soc)
+				);
 			return this.goals.flatMap(([t, soc], i) => {
 				const color = i === 0 ? this.entry.color : colors.muted || "";
-				return [
-					{
-						coord: [t, soc],
-						symbol: "circle",
-						symbolSize: 8,
-						itemStyle: {
-							color: colors.background || "",
-							borderColor: color,
-							borderWidth: 2,
-						},
-						label: { show: false },
+				const ring = {
+					coord: [t, soc],
+					symbol: "circle",
+					symbolSize: 8,
+					itemStyle: {
+						color: colors.background || "",
+						borderColor: color,
+						borderWidth: 2,
 					},
+					label: { show: false },
+				};
+				if (repeatsEnd(t, soc)) return [ring];
+				return [
+					ring,
 					{
 						coord: [t, 0],
 						symbolSize: 0,

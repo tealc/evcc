@@ -6,7 +6,19 @@
 #   forecast = Modellprognose (~4 Tage)        [[ms, ct, ...], ...]
 # Der jq-Filter macht daraus Endkundenpreise in EUR/kWh:
 #   (Börsenpreis + Aufschlag) * 1,19 / 100
-# -> "aufschlag" (Netzentgelte, Abgaben, Marge; ct/kWh netto) an den eigenen Tarif anpassen!
+# -> "aufschlag" (ct/kWh netto, ohne Börsenpreis) an den eigenen Tarif anpassen!
+#
+# Beispiel Tibber (Rechnung Okt 2026), alle Werte ct/kWh netto:
+#   Weitere Beschaffungskosten  1,81
+#   Netznutzungsentgelt         9,53   (variabel, regional unterschiedlich, hier Durchschnitt)
+#   Konzessionsabgabe           1,59
+#   Stromsteuer                 2,05
+#   Offshore-Wind-Umlage        0,941
+#   KWK-Umlage                  0,446
+#   Strom-NEV-Umlage            1,56
+#   ------------------------------------
+#   Summe                      17,927  (ohne den Börsenpreis selbst)
+# Grundgebühr (Tibber, Messstelle, Netz) ist ein Fixbetrag/Tag und gehört nicht in den Preis je kWh.
 
 tariffs:
   currency: EUR
@@ -18,7 +30,7 @@ tariffs:
       timeout: 30s
       cache: 1h          # Update-Takt der Quelle nicht dokumentiert (Tool wertet >90 Min als veraltet); 1h schont den Server
       jq: |
-        def aufschlag: 12;
+        def aufschlag: 17.927;
         (.known + (.forecast | map(.[0:2])))
         | map(
             ((.[1] + aufschlag) * 1.19 / 100) as $p

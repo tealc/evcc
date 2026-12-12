@@ -1,0 +1,27 @@
+# evcc: Strompreis-Prognose von tools.akkudoktor.net/strompreis
+# In die evcc.yaml einfügen (bzw. den "tariffs:"-Block ersetzen/ergänzen).
+#
+# Die Quelle liefert Börsenpreise (netto, ct/kWh, Stundenwerte) für DE/LU:
+#   known    = bereits veröffentlichte Preise  [[ms, ct], ...]
+#   forecast = Modellprognose (~4 Tage)        [[ms, ct, ...], ...]
+# Der jq-Filter macht daraus Endkundenpreise in EUR/kWh:
+#   (Börsenpreis + Aufschlag) * 1,19 / 100
+# -> "aufschlag" (Netzentgelte, Abgaben, Marge; ct/kWh netto) an den eigenen Tarif anpassen!
+
+tariffs:
+  currency: EUR
+  grid:
+    type: custom
+    forecast:
+      source: http
+      uri: https://tools.akkudoktor.net/strompreis/forecast.json
+      timeout: 30s
+      cache: 1h          # Update-Takt der Quelle nicht dokumentiert (Tool wertet >90 Min als veraltet); 1h schont den Server
+      jq: |
+        def aufschlag: 12;
+        (.known + (.forecast | map(.[0:2])))
+        | map(
+            ((.[1] + aufschlag) * 1.19 / 100) as $p
+            | {start: (.[0] / 1000 | floor | todate),
+               end:   ((.[0] / 1000 + 3600) | floor | todate),
+               price: $p, value: $p})

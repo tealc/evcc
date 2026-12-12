@@ -83,8 +83,11 @@ describe("rangeFromEvent", () => {
 
 describe("labelStepHours", () => {
   test("denser labels when zoomed in", () => {
-    expect(labelStepHours({ start: at(0), end: at(48) }, 4)).toBe(4);
+    expect(labelStepHours({ start: at(0), end: at(30) }, 4)).toBe(4);
     expect(labelStepHours({ start: at(0), end: at(12) }, 4)).toBe(2);
+    expect(labelStepHours({ start: at(0), end: at(48) }, 4)).toBe(6);
+    expect(labelStepHours({ start: at(0), end: at(120) }, 4)).toBe(12);
+    expect(labelStepHours({ start: at(0), end: at(120) }, 6)).toBe(12);
     expect(labelStepHours({ start: at(0), end: at(5) }, 4)).toBe(1);
   });
 

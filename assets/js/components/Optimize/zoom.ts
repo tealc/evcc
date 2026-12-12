@@ -73,6 +73,9 @@ export function labelStepHours(range: ZoomRange, fullStep: number): number {
   const visibleHours = (range.end - range.start) / 3600000;
   if (visibleHours <= 8) return 1;
   if (visibleHours <= 16) return Math.min(2, fullStep);
+  // several days on a narrow screen: thin out so the labels do not run into each other
+  if (visibleHours > 72) return Math.max(fullStep, 12);
+  if (visibleHours > 36) return Math.max(fullStep, 6);
   return fullStep;
 }
 

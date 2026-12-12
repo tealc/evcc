@@ -36,4 +36,5 @@ tariffs:
             ((.[1] + aufschlag) * 1.19 / 100) as $p
             | {start: (.[0] / 1000 | floor | todate),
                end:   ((.[0] / 1000 + 3600) | floor | todate),
-               price: $p, value: $p})
+               value: $p})
+        | tostring

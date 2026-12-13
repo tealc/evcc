@@ -31,10 +31,14 @@ tariffs:
       cache: 1h          # Update-Takt der Quelle nicht dokumentiert (Tool wertet >90 Min als veraltet); 1h schont den Server
       jq: |
         def aufschlag: 17.927;
+        # Feste Endpreise (brutto, EUR/kWh) je Stunde, überschreiben die Prognose.
+        # Schlüssel = Stundenbeginn in UTC. Mo 14.12.2026 00:00 Uhr (MEZ) = 13.12. 23:00Z
+        def fix: {"2026-12-13T23:00:00Z": 0.3336};
         (.known + (.forecast | map(.[0:2])))
         | map(
-            ((.[1] + aufschlag) * 1.19 / 100) as $p
-            | {start: (.[0] / 1000 | floor | todate),
+            (.[0] / 1000 | floor | todate) as $start
+            | ((.[1] + aufschlag) * 1.19 / 100) as $p
+            | {start: $start,
                end:   ((.[0] / 1000 + 3600) | floor | todate),
-               value: $p})
+               value: (fix[$start] // $p)})
         | tostring

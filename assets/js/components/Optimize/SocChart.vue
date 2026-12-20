@@ -1,35 +1,33 @@
 <template>
 	<div>
+		<div ref="chartEl" class="soc-chart mb-3"></div>
 		<div class="legend-row d-flex flex-wrap justify-content-between column-gap-4">
-			<LegendList :legends="legends" />
-			<LegendList
-				v-if="goals.length > 1"
-				:legends="laterGoalsLegends"
-				v-tooltip="laterGoalsHint"
-			/>
+			<LegendList :legends="legends" @focus="toggleFocus" />
+			<LegendList v-if="hasGoals" :legends="goalLegends" v-tooltip="laterGoalsHint" />
 		</div>
-		<div ref="chartEl" class="soc-chart" :class="{ 'soc-chart--labels': showXAxis }"></div>
 	</div>
 </template>
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
 import {
+	axisNameStyle,
 	FONT_FAMILY,
 	forecastXAxes,
 	forecastYAxis,
+	hoverDot,
 	tooltipStyle,
 	tooltipTable,
+	type TooltipRow,
 	lineDefaults,
 } from "../Forecast/echarts";
 import colors, { dimColor } from "@/colors";
 import formatter from "@/mixins/formatter";
+import zoomChart, { insideZoom, labelStepHours } from "./zoom";
 import { is12hFormat } from "@/units";
-import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import LegendList from "../Sessions/LegendList.vue";
 import type { Legend } from "../Sessions/types";
-import { dayDividers, slotTimes, transientHoverDot } from "./chart";
-import zoomChart, { insideZoom, labelStepHours } from "./zoom";
+import { dayDividers } from "./chart";
 
 export interface SocChartEntry {
 	index: number; // index into evopt.res.batteries
@@ -39,95 +37,197 @@ export interface SocChartEntry {
 	planGoals?: { time: string; soc: number }[];
 }
 
+interface Goal {
+	time: number;
+	soc: number;
+}
+
+interface SocLine {
+	entry: SocChartEntry;
+	values: number[]; // percent at the first slot's start, then at every slot's end
+	goals: Goal[];
+}
+
 export default defineComponent({
 	name: "SocChart",
 	components: { LegendList },
 	mixins: [formatter, zoomChart],
 	props: {
-		evopt: {
-			type: Object as PropType<EvoptData>,
+		entries: {
+			type: Array as PropType<SocChartEntry[]>,
 			required: true,
 		},
-		entry: {
-			type: Object as PropType<SocChartEntry>,
-			required: true,
-		},
-		timestamp: {
-			type: String,
-			default: "",
-		},
-		showXAxis: { type: Boolean, default: false },
+	},
+	data() {
+		return { focused: null as string | null }; // entry title, indices shift between plans
 	},
 	computed: {
-		times(): number[] {
-			return slotTimes(this.timestamp, this.evopt.req.time_series.dt);
+		lines(): SocLine[] {
+			return this.entries.map((entry) => ({
+				entry,
+				values: this.socValues(entry),
+				goals: this.goals(entry),
+			}));
 		},
-		endTime(): number {
-			const dt = this.evopt.req.time_series.dt;
-			const last = this.times[this.times.length - 1];
-			return last === undefined ? 0 : last + (dt[dt.length - 1] || 0) * 1000;
+		// a focused entry hides the others
+		visibleLines(): SocLine[] {
+			if (this.focused === null) return this.lines;
+			return this.lines.filter((l) => l.entry.title === this.focused);
 		},
-		// soc is the value at slot end, prefixed with the initial soc at schedule start
-		socSeries(): [number, number][] {
-			const soc = [
-				this.evopt.req.batteries?.[this.entry.index]?.s_initial ?? 0,
-				...(this.evopt.res.batteries[this.entry.index]?.state_of_charge || []),
-			];
-			const capacityWh = this.entry.capacity * 1000;
-			return [...this.times, this.endTime].map((t, i) => [
-				t,
-				capacityWh > 0 ? ((soc[i] ?? 0) / capacityWh) * 100 : 0,
-			]);
+		// several lines stay without area, overlapping fills would hide each other
+		filled(): boolean {
+			return this.visibleLines.length === 1;
 		},
-		// plan goals by time, only the first is fully planned, later ones once they become effective
-		goals(): [number, number][] {
-			return (this.entry.planGoals || [])
-				.map((g): [number, number] => [new Date(g.time).getTime(), g.soc])
-				.sort((a, b) => a[0] - b[0]);
+		legends(): Legend[] {
+			return this.lines.map(({ entry, values }) => ({
+				label: entry.title,
+				color: entry.color,
+				value: this.fmtRange(Math.min(...values), Math.max(...values)),
+				type: "line",
+				focusable: this.entries.length > 1,
+				focusKey: entry.title,
+				dim: this.focused !== null && this.focused !== entry.title,
+			}));
 		},
-		// ring at the goal, value pill at the bottom of the plot
-		goalMarks(): Record<string, unknown>[] {
-			const visible = this.socSeries.filter(
-				([t]) => t >= this.range.start && t <= this.range.end
+		hasGoals(): boolean {
+			return this.visibleLines.some((l) => l.goals.length > 0);
+		},
+		goalLegends(): Legend[] {
+			// one visible line owns the goals, several share a neutral ring
+			const color = (this.filled && this.visibleLines[0]?.entry.color) || colors.muted || "";
+			return [{ label: "Plan goals", color, value: "", type: "outline" }];
+		},
+		// only where a later goal waits for the first
+		laterGoalsHint(): string {
+			if (!this.visibleLines.some((l) => l.goals.length > 1)) return "";
+			return "For now, only the first goal is planned. The plan will adapt once it has passed.";
+		},
+		// time axis like the charging plan, so equal times line up and the zoom is shared
+		xAxes(): Record<string, unknown>[] {
+			const [hourAxis] = forecastXAxes(
+				this.bounds.start,
+				this.bounds.end,
+				this.hourShort,
+				this.weekdayShort,
+				labelStepHours(this.view, is12hFormat() ? 6 : 4)
 			);
-			const ends = [visible[0], visible[visible.length - 1]].filter((p) => p !== undefined);
-			const span = this.range.end - this.range.start;
-			// a start or end pill next to the goal already shows the same value
-			const repeatsEnd = (t: number, soc: number) =>
-				ends.some(
-					([et, esoc]) =>
-						Math.abs(et - t) < span * 0.2 && Math.round(esoc) === Math.round(soc)
-				);
-			return this.goals.flatMap(([t, soc], i) => {
-				const color = i === 0 ? this.entry.color : colors.muted || "";
-				const ring = {
-					coord: [t, soc],
-					symbol: "circle",
-					symbolSize: 8,
-					itemStyle: {
-						color: colors.background || "",
-						borderColor: color,
-						borderWidth: 2,
+			return [hourAxis as Record<string, unknown>];
+		},
+		// slot boundaries: the first slot's start, then every slot's end
+		boundaries(): number[] {
+			return [...this.times, this.bounds.end];
+		},
+		chartOption(): Record<string, unknown> {
+			return {
+				animation: false,
+				textStyle: { fontFamily: FONT_FAMILY },
+				grid: { top: 28, right: 36, bottom: 34, left: 0, borderWidth: 0 },
+				// the y axis stays 0-100, lines are clipped at the grid
+				dataZoom: [insideZoom(this.view, this.bounds, [0])],
+				tooltip: {
+					trigger: "axis",
+					axisPointer: {
+						type: "line",
+						lineStyle: { color: colors.muted || "", opacity: 0.4 },
 					},
-					label: { show: false },
-				};
-				if (repeatsEnd(t, soc)) return [ring];
-				return [
-					ring,
-					{
-						coord: [t, 0],
-						symbolSize: 0,
-						value: soc,
-						label: { backgroundColor: color },
+					...tooltipStyle(colors.text || ""),
+					formatter: this.tooltipFormatter,
+				},
+				xAxis: this.xAxes,
+				yAxis: forecastYAxis({
+					min: 0,
+					max: 100,
+					position: "right",
+					interval: 25,
+					name: "%",
+					...axisNameStyle(),
+					axisLabel: {
+						color: colors.muted || "",
+						formatter: (v: number) => this.fmtNumber(v, 0),
 					},
-				];
+				}),
+				series: [
+					dayDividers(this.bounds.start, this.bounds.end),
+					...this.visibleLines.flatMap(this.series),
+				],
+			};
+		},
+	},
+	watch: {
+		// a vehicle that disconnects leaves the plan, its focus would blank the chart
+		entries(entries: SocChartEntry[]) {
+			if (!entries.some((e) => e.title === this.focused)) this.focused = null;
+		},
+	},
+	methods: {
+		// a plain merge keeps the series of entries that are no longer shown. An open tooltip
+		// would look up a series that is gone
+		applyChartOption() {
+			// zoomChart: no rebuild while a finger or mouse button is down on the chart
+			if (this.gesture) {
+				this.pendingApply = true;
+				return;
+			}
+			this.chart?.dispatchAction({ type: "hideTip" });
+			this.chart?.setOption(this.chartOption, { replaceMerge: ["series"] });
+		},
+		toggleFocus(legend: Legend) {
+			const title = legend.focusKey as string;
+			this.focused = this.focused === title ? null : title;
+		},
+		fmtRange(lo: number, hi: number): string {
+			if (Math.round(lo) === Math.round(hi)) return this.fmtPercentage(hi);
+			return `${this.fmtNumber(lo, 0)} – ${this.fmtPercentage(hi)}`;
+		},
+		// soc is the value at slot end, prefixed with the initial soc at schedule start. A slot
+		// split into quarters rises evenly over them
+		socValues(entry: SocChartEntry): number[] {
+			const wh = [
+				this.evopt.req.batteries?.[entry.index]?.s_initial ?? 0,
+				...(this.evopt.res.batteries[entry.index]?.state_of_charge || []),
+			];
+			const capacityWh = entry.capacity * 1000;
+			const percent = (v: number) => (capacityWh > 0 ? (v / capacityWh) * 100 : 0);
+			const count: number[] = [];
+			for (const p of this.parents) count[p] = (count[p] ?? 0) + 1;
+			let previous = -1;
+			let quarter = 0;
+			const ends = this.parents.map((p) => {
+				quarter = p === previous ? quarter + 1 : 1;
+				previous = p;
+				const from = wh[p] ?? 0;
+				const to = wh[p + 1] ?? from;
+				return percent(from + ((to - from) * quarter) / (count[p] ?? 1));
 			});
+			return [percent(wh[0] ?? 0), ...ends];
+		},
+		// plan goals within the horizon by time, only the first is fully planned, later ones
+		// once they become effective
+		goals(entry: SocChartEntry): Goal[] {
+			return (entry.planGoals || [])
+				.map((g) => ({ time: new Date(g.time).getTime(), soc: g.soc }))
+				.sort((a, b) => a.time - b.time)
+				.filter((g) => g.time >= this.bounds.start && g.time <= this.bounds.end);
+		},
+		// the boundary points inside the visible window
+		visiblePoints(values: number[]): [number, number][] {
+			return values
+				.map((v, i): [number, number] => [this.boundaries[i] ?? 0, v])
+				.filter(([t]) => t >= this.view.start && t <= this.view.end);
+		},
+		// a start or end pill next to the goal already shows the same value
+		repeatsEnd(values: number[], goal: Goal): boolean {
+			const points = this.visiblePoints(values);
+			const ends = [points[0], points[points.length - 1]].filter((p) => p !== undefined);
+			const span = this.view.end - this.view.start;
+			return ends.some(
+				([t, soc]) =>
+					Math.abs(t - goal.time) < span * 0.2 && Math.round(soc) === Math.round(goal.soc)
+			);
 		},
 		// pills at the start, the end, the peak and the low point of the visible window
-		valueMarks(): Record<string, unknown>[] {
-			const series = this.socSeries.filter(
-				([t]) => t >= this.range.start && t <= this.range.end
-			);
+		valueMarks(values: number[]): Record<string, unknown>[] {
+			const series = this.visiblePoints(values);
 			const last = series.length - 1;
 			if (last < 1) return [];
 			const indexOf = (better: (a: number, b: number) => boolean) =>
@@ -138,9 +238,9 @@ export default defineComponent({
 				[0, "right"],
 				[last, "left"],
 			];
-			// an extreme close to the start or end pill would sit on top of it, the peak pill is above
-			// the curve and the low pill below it, so they do not compete
-			const span = this.range.end - this.range.start;
+			// an extreme close to the start or end pill would sit on top of it, the peak pill is
+			// above the curve and the low pill below it, so they do not compete
+			const span = this.view.end - this.view.start;
 			const free = (i: number) =>
 				[0, last].every((j) => Math.abs(series[i]![0] - series[j]![0]) >= span * 0.2);
 			// an extreme within 2 points of the start or end value would only repeat it
@@ -172,135 +272,97 @@ export default defineComponent({
 				label: { position },
 			}));
 		},
-		legends(): Legend[] {
-			return [{ label: this.entry.title, color: this.entry.color, value: "", type: "area" }];
-		},
-		laterGoalsLegends(): Legend[] {
+		series({ entry, values, goals }: SocLine): Record<string, unknown>[] {
 			return [
+				// points sit on the slot boundaries
 				{
-					label: "Plan goals",
-					color: this.entry.color,
-					value: "",
 					type: "line",
+					z: 3,
+					data: values.map((v, i) => [this.boundaries[i] ?? 0, v]),
+					symbol: "none",
+					silent: true,
+					lineStyle: { color: entry.color, ...lineDefaults },
+					areaStyle: this.filled ? { color: dimColor(entry.color) } : undefined,
+					// deadline line from the axis up to the goal SoC
+					markLine: {
+						data: goals.map((g) => [
+							{ coord: [g.time, 0] },
+							{ coord: [g.time, g.soc] },
+						]),
+						symbol: "none",
+						lineStyle: { type: "solid", width: 1, color: entry.color },
+						label: { show: false },
+						silent: true,
+					},
+					// ring at the goal, value pill at the bottom of the plot. A single line also gets
+					// pills at the start, end and extremes of the visible window
+					markPoint: {
+						data: [
+							...(this.filled ? this.valueMarks(values) : []),
+							...goals.flatMap((g) => [
+								{
+									coord: [g.time, g.soc],
+									symbol: "circle",
+									symbolSize: 8,
+									itemStyle: {
+										color: colors.background || "",
+										borderColor: entry.color,
+										borderWidth: 2,
+									},
+									label: { show: false },
+								},
+								...(this.filled && this.repeatsEnd(values, g)
+									? []
+									: [{ coord: [g.time, 0], symbolSize: 0, value: g.soc }]),
+							]),
+						],
+						label: {
+							show: true,
+							position: "top",
+							distance: 0,
+							fontSize: 10,
+							fontWeight: "bold",
+							color: colors.background || "",
+							backgroundColor: entry.color,
+							borderRadius: 7,
+							padding: [2, 5],
+							formatter: (p: { value: number }) => this.fmtPercentage(p.value),
+						},
+						silent: true,
+					},
+				},
+				// invisible line on the slot centers, carries tooltip and hover dot
+				{
+					type: "line",
+					z: 4,
+					data: values
+						.slice(1)
+						.map((end, i) => [
+							(this.times[i] ?? 0) + (this.dt[i] || 0) * 500,
+							((values[i] ?? end) + end) / 2,
+						]),
+					...hoverDot(entry.color, { opacity: 0 }),
+					showSymbol: false,
+					lineStyle: { opacity: 0 },
 				},
 			];
 		},
-		laterGoalsHint(): string {
-			return "For now, only the first goal is planned. The plan will adapt once it has passed.";
-		},
-		xAxes(): Record<string, unknown>[] {
-			const stepHours = labelStepHours(this.range, is12hFormat() ? 6 : 4);
-			const [hourAxis] = forecastXAxes(
-				this.times[0] ?? 0,
-				this.endTime,
-				this.hourShort,
-				this.weekdayShort,
-				stepHours
-			);
-			if (!this.showXAxis) {
-				(hourAxis as Record<string, unknown>)["axisLabel"] = { show: false };
-			}
-			return [hourAxis];
-		},
-		chartOption(): Record<string, unknown> {
-			return {
-				animation: false,
-				textStyle: { fontFamily: FONT_FAMILY },
-				grid: {
-					top: 20,
-					right: 36,
-					bottom: this.showXAxis ? 34 : 8,
-					left: 0,
-					borderWidth: 0,
+		// soc at the end of the hovered slot, with the goals falling into it
+		tooltipFormatter(params: { dataIndex: number }[]): string {
+			const slot = params[0]?.dataIndex;
+			if (slot === undefined) return "";
+			const start = this.times[slot] ?? 0;
+			const end = start + (this.dt[slot] || 0) * 1000;
+			const rows: TooltipRow[] = this.visibleLines.flatMap((line) => [
+				{
+					name: line.entry.title,
+					values: [this.fmtPercentage(line.values[slot + 1] ?? 0)],
 				},
-				// the y axis stays 0-100, lines are clipped at the grid
-				dataZoom: [insideZoom(this.range, this.horizon, [0])],
-				tooltip: {
-					trigger: "axis",
-					axisPointer: {
-						type: "line",
-						lineStyle: { color: colors.muted || "", opacity: 0.4 },
-					},
-					...tooltipStyle(colors.text || ""),
-					formatter: this.tooltipFormatter,
-				},
-				xAxis: this.xAxes,
-				yAxis: forecastYAxis({
-					min: 0,
-					max: 100,
-					position: "right",
-					interval: 25,
-					axisLabel: {
-						color: colors.muted || "",
-						formatter: (v: number) => this.fmtNumber(v, 0),
-					},
-				}),
-				series: [
-					dayDividers(this.horizon.start, this.horizon.end),
-					{
-						type: "line",
-						z: 3,
-						data: this.socSeries,
-						...transientHoverDot(this.entry.color),
-						lineStyle: { color: this.entry.color, ...lineDefaults },
-						areaStyle: { color: dimColor(this.entry.color) },
-						// deadline line from the axis up to the goal SoC, later goals muted
-						markLine: {
-							data: this.goals.map((coord, i) => [
-								{
-									coord: [coord[0], 0],
-									lineStyle: {
-										color: i === 0 ? this.entry.color : colors.muted || "",
-									},
-								},
-								{ coord },
-							]),
-							symbol: "none",
-							lineStyle: { type: "solid", width: 1 },
-							label: { show: false },
-							silent: true,
-						},
-						markPoint: {
-							data: [...this.valueMarks, ...this.goalMarks],
-							label: {
-								show: true,
-								position: "top",
-								distance: 0,
-								fontSize: 10,
-								fontWeight: "bold",
-								color: colors.background || "",
-								backgroundColor: this.entry.color,
-								borderRadius: 7,
-								padding: [2, 5],
-								formatter: (p: { value: number }) => this.fmtPercentage(p.value),
-							},
-							silent: true,
-						},
-					},
-				],
-			};
-		},
-	},
-	methods: {
-		tooltipFormatter(
-			params: { axisValue: number; dataIndex: number; value?: [number, number] }[]
-		): string {
-			const arr = Array.isArray(params) ? params : [params];
-			const p = arr[0];
-			const v = p?.value?.[1];
-			if (!p || v == null || Number.isNaN(v)) return "";
-			// goal falls into the slot ending at the hovered point
-			const prev = this.socSeries[p.dataIndex - 1]?.[0] ?? -Infinity;
-			const goal = this.goals.find(([gt]) => gt > prev && gt <= p.axisValue);
-			const t = new Date(goal ? goal[0] : p.axisValue);
-			const head = this.fmtPointTitle(t);
-			if (!goal) {
-				return tooltipTable(head, [{ values: [this.fmtPercentage(v)] }]);
-			}
-			return tooltipTable(head, [
-				{ name: "Charge", values: [this.fmtPercentage(v)] },
-				{ name: "Goal", values: [this.fmtPercentage(goal[1])] },
+				...line.goals
+					.filter((g) => g.time > start && g.time <= end)
+					.map((g) => ({ name: "Goal", values: [this.fmtPercentage(g.soc)] })),
 			]);
+			return tooltipTable(this.fmtSlotTitle(new Date(start), new Date(end)), rows);
 		},
 	},
 });
@@ -312,10 +374,7 @@ export default defineComponent({
 	padding-right: 36px;
 }
 .soc-chart {
-	height: 100px;
+	height: 180px;
 	width: 100%;
-}
-.soc-chart--labels {
-	height: 126px;
 }
 </style>

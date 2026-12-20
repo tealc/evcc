@@ -118,6 +118,12 @@
 	--evcc-backdrop-blur: blur(20px);
 }
 
+@media (--phone-landscape) {
+	:root {
+		--tab-bar-height: 2rem;
+	}
+}
+
 :root.dark {
 	--evcc-grid: var(--bs-gray-medium);
 	--evcc-grid-import: #ff6b70;

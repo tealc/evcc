@@ -19,7 +19,6 @@ import {
 	lineDefaults,
 	markPointLabel,
 } from "../Forecast/echarts";
-import type { EvoptData } from "./TimeSeriesDataTable.vue";
 import type { Absence, BatteryDetail, DemandDetail, DeviceColors } from "@/types/evcc";
 import { absenceCommentAt } from "../ChargingPlans/absences";
 import formatter, { POWER_UNIT } from "@/mixins/formatter";
@@ -31,7 +30,6 @@ import LegendList from "../Sessions/LegendList.vue";
 import type { Legend } from "../Sessions/types";
 import {
 	slotTimes,
-	slotParents,
 	splitSlots,
 	whToKW,
 	loadpointTitle,
@@ -88,10 +86,6 @@ export default defineComponent({
 	components: { LegendList },
 	mixins: [formatter, zoomChart],
 	props: {
-		evopt: {
-			type: Object as PropType<EvoptData>,
-			required: true,
-		},
 		batteryDetails: {
 			type: Array as PropType<BatteryDetail[]>,
 			required: true,
@@ -103,10 +97,6 @@ export default defineComponent({
 		demandColors: {
 			type: Array as PropType<string[]>,
 			default: () => [],
-		},
-		timestamp: {
-			type: String,
-			default: "",
 		},
 		batteryColors: {
 			type: Array as PropType<string[]>,
@@ -171,16 +161,6 @@ export default defineComponent({
 					},
 				];
 			});
-		},
-		// request slots beyond 48h may be clock hours, the chart shows them as quarters
-		parents(): number[] {
-			return slotParents(this.evopt.req.time_series.dt);
-		},
-		dt(): number[] {
-			return this.split(this.evopt.req.time_series.dt);
-		},
-		times(): number[] {
-			return slotTimes(this.timestamp, this.dt);
 		},
 		// a slot's bar and points sit at its middle, the axis is time like the SoC charts'
 		centers(): number[] {
@@ -286,7 +266,7 @@ export default defineComponent({
 			}));
 			const series: Record<string, unknown>[] = [
 				...away,
-				dayDividers(this.horizon.start, this.horizon.end),
+				dayDividers(this.bounds.start, this.bounds.end),
 				lineCasing(grid, 3),
 				grid,
 				lineCasing(solar, 3),
@@ -308,11 +288,11 @@ export default defineComponent({
 		},
 		xAxes(): Record<string, unknown>[] {
 			const [hourAxis] = forecastXAxes(
-				this.horizon.start,
-				this.horizon.end,
+				this.bounds.start,
+				this.bounds.end,
 				this.hourShort,
 				this.weekdayShort,
-				labelStepHours(this.range, is12hFormat() ? 6 : 4)
+				labelStepHours(this.view, is12hFormat() ? 6 : 4)
 			);
 			// no extra room for the edge bars, unzoomed the axis must match the SoC charts
 			return [{ ...hourAxis, containShape: false }];
@@ -330,8 +310,8 @@ export default defineComponent({
 				},
 				// filtering rescales the kW axis to the window
 				dataZoom: [
-					insideZoom(this.range, this.horizon, [0], "filter"),
-					sliderZoom(this.range, this.horizon, [0], "filter"),
+					insideZoom(this.view, this.bounds, [0], "filter"),
+					sliderZoom(this.view, this.bounds, [0], "filter"),
 				],
 				tooltip: {
 					trigger: "axis",
@@ -393,7 +373,7 @@ export default defineComponent({
 			kind: "max" | "min",
 			backgroundColor?: string
 		): MarkPoint[] {
-			const visible = points.filter(([t]) => t >= this.range.start && t <= this.range.end);
+			const visible = points.filter(([t]) => t >= this.view.start && t <= this.view.end);
 			if (!visible.length) return [];
 			const values = visible.map(([, v]) => v);
 			const value = kind === "max" ? Math.max(...values) : Math.min(...values);
@@ -413,9 +393,9 @@ export default defineComponent({
 		},
 		// pushes a label inwards near the window edges so it is not clipped by the plot
 		edgeShift(time: number): number {
-			const span = this.range.end - this.range.start;
+			const span = this.view.end - this.view.start;
 			if (span <= 0) return 0;
-			const share = (time - this.range.start) / span;
+			const share = (time - this.view.start) / span;
 			if (share < EDGE_SHARE) return EDGE_SHIFT * (1 - share / EDGE_SHARE);
 			if (share > 1 - EDGE_SHARE) return -EDGE_SHIFT * (1 - (1 - share) / EDGE_SHARE);
 			return 0;

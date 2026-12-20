@@ -4,7 +4,7 @@
 		:class="{ 'empty-container': !hasResult }"
 	>
 		<TopHeader title="Optimize Debug 🧪" />
-		<OptimizerModal :is-sponsor="isSponsor" />
+		<OptimizerModal :is-sponsor="isSponsor" :self-hosted="optimizerSelfHosted" />
 		<div v-if="!optimizer" class="flex-grow-1 d-flex">
 			<div class="empty-box d-flex flex-column p-5">
 				<p class="text-muted mb-4">The optimizer is disabled.</p>
@@ -50,12 +50,7 @@
 				<div>
 					<h2 class="mt-2 mb-4">Optimizer Plan</h2>
 
-					<Card
-						title="Charging Plan"
-						subtitle="kW"
-						edge-to-edge
-						class="box-pull-out mb-4"
-					>
+					<Card label="Charging Plan" edge-to-edge class="box-pull-out mb-4">
 						<template #actions>
 							<RangeChips :range="range" :horizon="horizon" @update:range="setZoom" />
 						</template>
@@ -70,8 +65,36 @@
 							:absences="absences"
 							:range="range"
 							:horizon="horizon"
+							:hover-x="hoverX"
 							@update:range="setZoom"
+							@hover="setHoverX"
 						/>
+
+						<div class="divider border-top my-4"></div>
+						<PriceChart
+							:evopt="evopt"
+							:timestamp="evopt.details.timestamp[0]"
+							:currency="currency"
+							:range="range"
+							:horizon="horizon"
+							:hover-x="hoverX"
+							@update:range="setZoom"
+							@hover="setHoverX"
+						/>
+
+						<template v-if="socEntries.length">
+							<div class="divider border-top my-4"></div>
+							<SocChart
+								:evopt="evopt"
+								:entries="socEntries"
+								:timestamp="evopt.details.timestamp[0]"
+								:range="range"
+								:horizon="horizon"
+								:hover-x="hoverX"
+								@update:range="setZoom"
+								@hover="setHoverX"
+							/>
+						</template>
 					</Card>
 
 					<!-- a new explanation remounts the card, which starts a new vote -->
@@ -88,58 +111,7 @@
 					/>
 
 					<Card
-						v-if="socEntries.length"
-						title="SoC Projections"
-						subtitle="%"
-						edge-to-edge
-						class="box-pull-out mb-4"
-					>
-						<template v-if="zoomed" #actions>
-							<button
-								type="button"
-								class="btn btn-sm btn-link p-0"
-								@click="resetZoom"
-							>
-								{{ $t("general.resetZoom") }}
-							</button>
-						</template>
-						<div
-							v-for="(entry, idx) in socEntries"
-							:key="entry.index"
-							:class="{ 'mb-3': idx < socEntries.length - 1 }"
-						>
-							<SocChart
-								:evopt="evopt"
-								:entry="entry"
-								:timestamp="evopt.details.timestamp[0]"
-								:show-x-axis="idx === socEntries.length - 1"
-								:range="range"
-								:horizon="horizon"
-								@update:range="setZoom"
-							/>
-						</div>
-					</Card>
-
-					<Card
-						title="Timeline"
-						:subtitle="timeSeriesSubtitle"
-						edge-to-edge
-						class="box-pull-out mb-4"
-					>
-						<TimeSeriesDataTable
-							:evopt="evopt"
-							mode="response"
-							:battery-details="evopt.details.batteryDetails"
-							:timestamps="evopt.details.timestamp"
-							:currency="currency"
-							:battery-colors="batteryColors"
-						/>
-					</Card>
-
-					<h2 class="section-title mb-4">Optimizer Inputs</h2>
-
-					<Card
-						title="Batteries"
+						title="Battery Inputs"
 						:subtitle="batteryEfficiencySubtitle"
 						edge-to-edge
 						class="box-pull-out mb-4"
@@ -153,14 +125,13 @@
 					</Card>
 
 					<Card
-						title="Environment"
+						title="Timeline"
 						:subtitle="timeSeriesSubtitle"
 						edge-to-edge
 						class="box-pull-out mb-4"
 					>
 						<TimeSeriesDataTable
 							:evopt="evopt"
-							mode="request"
 							:battery-details="evopt.details.batteryDetails"
 							:demand-details="demandDetails"
 							:demand-colors="demandColors"
@@ -214,6 +185,7 @@ import {
 import BatteryConfigurationTable from "../components/Optimize/BatteryConfigurationTable.vue";
 import SocChart, { type SocChartEntry } from "../components/Optimize/SocChart.vue";
 import ChargeChart from "../components/Optimize/ChargeChart.vue";
+import PriceChart from "../components/Optimize/PriceChart.vue";
 import TimeSeriesDataTable from "../components/Optimize/TimeSeriesDataTable.vue";
 import CopyButton from "../components/Optimize/CopyButton.vue";
 import PlanExplanation from "../components/Optimize/PlanExplanation.vue";
@@ -243,6 +215,7 @@ export default defineComponent({
 		BatteryConfigurationTable,
 		SocChart,
 		ChargeChart,
+		PriceChart,
 		RangeChips,
 		TimeSeriesDataTable,
 		CopyButton,
@@ -256,6 +229,7 @@ export default defineComponent({
 			pending: false,
 			explaining: false,
 			explainError: "",
+			hoverX: null as number | null,
 			// zoomed window of the plan horizon, shared by all charts. Null shows everything
 			zoom: null as ZoomRange | null,
 		};
@@ -273,6 +247,9 @@ export default defineComponent({
 		},
 		optimizer(): boolean {
 			return !!store.state.optimizer;
+		},
+		optimizerSelfHosted(): boolean {
+			return !!store.state.optimizerSelfHosted;
 		},
 		// a result from before the optimizer got disabled stays in the store
 		hasResult(): boolean {
@@ -372,9 +349,6 @@ export default defineComponent({
 		range(): ZoomRange {
 			return clampRange(this.zoom, this.horizon);
 		},
-		zoomed(): boolean {
-			return isZoomed(this.range, this.horizon);
-		},
 		timeSeriesSubtitle(): string {
 			return `${this.evopt?.req.time_series.dt.length || 0} steps ・ ${this.horizonHours} h horizon`;
 		},
@@ -395,11 +369,11 @@ export default defineComponent({
 		loadpointColor(detail: Titled): string {
 			return this.loadpointPalette[loadpointTitle(detail)] || "";
 		},
+		setHoverX(x: number | null) {
+			this.hoverX = x;
+		},
 		setZoom(range: ZoomRange) {
 			this.zoom = isZoomed(range, this.horizon) ? range : null;
-		},
-		resetZoom() {
-			this.zoom = null;
 		},
 		optimizeNow() {
 			this.pending = true;
@@ -439,7 +413,20 @@ export default defineComponent({
 </script>
 
 <style scoped>
+@import "../../css/breakpoints.css";
 .section-title {
 	margin-top: 4rem;
+}
+/* full-bleed over the card padding */
+.divider {
+	margin-left: -1.5rem;
+	margin-right: -1.5rem;
+}
+/* card keeps its smaller padding with side insets (see Card.vue) */
+@media (--below-sm) {
+	:root.safe-area-side .divider {
+		margin-left: -1rem;
+		margin-right: -1rem;
+	}
 }
 </style>

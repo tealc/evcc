@@ -2,9 +2,11 @@ import { ref } from "vue";
 import RangeChips from "./RangeChips.vue";
 import ChargeChart from "./ChargeChart.vue";
 import SocChart from "./SocChart.vue";
+import PriceChart from "./PriceChart.vue";
+import { CURRENCY } from "@/types/evcc";
 import Card from "../Helper/Card.vue";
 import type { Meta, StoryFn } from "@storybook/vue3";
-import { horizonOf, isZoomed } from "./zoom";
+import { horizonOf } from "./zoom";
 import {
   batteryColors,
   batteryDetails,
@@ -41,9 +43,9 @@ data.res.batteries.forEach((b, i) => {
   b.state_of_charge = b.state_of_charge.map((pct) => pct * (socEntries[i]?.capacity || 0) * 10);
 });
 
-// both charts follow one range
+// all charts follow one range and share the hovered position
 export const Zoomed: StoryFn<Args> = (args) => ({
-  components: { ChargeChart, SocChart, Card, RangeChips },
+  components: { ChargeChart, PriceChart, SocChart, Card, RangeChips },
   setup() {
     const horizon = horizonOf(timestamp, data.req.time_series.dt);
     const hour = 3600 * 1000;
@@ -58,7 +60,8 @@ export const Zoomed: StoryFn<Args> = (args) => ({
             }
           : { ...horizon }
       ),
-      isZoomed,
+      hoverX: ref<number | null>(null),
+      currency: CURRENCY.EUR,
       evopt: data,
       batteryDetails,
       batteryColors,
@@ -69,13 +72,13 @@ export const Zoomed: StoryFn<Args> = (args) => ({
     };
   },
   template: `<div class="container px-0">
-    <Card title="Charging Plan" subtitle="kW" edge-to-edge class="box-pull-out mb-4">
+    <Card label="Charging Plan" edge-to-edge class="box-pull-out">
       <template #actions><RangeChips :range="range" :horizon="horizon" @update:range="range = $event" /></template>
-      <ChargeChart :range="range" :horizon="horizon" @update:range="range = $event" :evopt="evopt" :battery-details="batteryDetails" :demand-details="demandDetails" :demand-colors="demandColors" :battery-colors="batteryColors" :timestamp="timestamp" />
-    </Card>
-    <Card title="SoC Projections" subtitle="%" edge-to-edge class="box-pull-out">
-      <template v-if="isZoomed(range, horizon)" #actions><button type="button" class="btn btn-sm btn-link p-0" @click="range = { ...horizon }">Reset zoom</button></template>
-      <SocChart v-for="(entry, i) in socEntries" :key="entry.index" :range="range" :horizon="horizon" @update:range="range = $event" :evopt="evopt" :entry="entry" :timestamp="timestamp" :show-x-axis="i === socEntries.length - 1" />
+      <ChargeChart :range="range" :horizon="horizon" @update:range="range = $event" :hover-x="hoverX" @hover="hoverX = $event" :evopt="evopt" :battery-details="batteryDetails" :demand-details="demandDetails" :demand-colors="demandColors" :battery-colors="batteryColors" :timestamp="timestamp" />
+      <div class="border-top my-4"></div>
+      <PriceChart :range="range" :horizon="horizon" @update:range="range = $event" :hover-x="hoverX" @hover="hoverX = $event" :evopt="evopt" :timestamp="timestamp" :currency="currency" />
+      <div class="border-top my-4"></div>
+      <SocChart :range="range" :horizon="horizon" @update:range="range = $event" :hover-x="hoverX" @hover="hoverX = $event" :evopt="evopt" :entries="socEntries" :timestamp="timestamp" />
     </Card>
   </div>`,
 });

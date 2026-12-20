@@ -1,5 +1,5 @@
 import { defineComponent, type PropType } from "vue";
-import echartsChart from "@/mixins/echartsChart";
+import slotChart from "./slotChart";
 import colors, { setAlpha } from "@/colors";
 
 // a span of the plan in epoch ms, the visible window shared by the charging plan and SoC charts
@@ -169,14 +169,26 @@ export function sliderZoom(
 }
 
 // keeps the charts' zoom in the `range` model: user zooms are reported as `update:range`,
-// the shared range is applied by the chart's own `dataZoom` options
+// the shared range is applied by the chart's own `dataZoom` options. Builds on slotChart, which
+// shares the hovered position between the stacked charts
 export default defineComponent({
-  mixins: [echartsChart],
+  mixins: [slotChart],
   props: {
-    range: { type: Object as PropType<ZoomRange>, required: true },
-    horizon: { type: Object as PropType<ZoomRange>, required: true },
+    // without them the chart shows the whole plan, like a chart on its own (stories)
+    range: { type: Object as PropType<ZoomRange | null>, default: null },
+    horizon: { type: Object as PropType<ZoomRange | null>, default: null },
   },
   emits: ["update:range"],
+  computed: {
+    // the plan's whole time span
+    bounds(): ZoomRange {
+      return this.horizon ?? horizonOf(this.timestamp, this.evopt.req.time_series.dt);
+    },
+    // the visible window
+    view(): ZoomRange {
+      return this.range ?? this.bounds;
+    },
+  },
   data() {
     // a finger or mouse button is down on the chart, option updates wait for its release
     return { gesture: false, pendingApply: false };
@@ -219,17 +231,18 @@ export default defineComponent({
       });
     },
     onChartInit() {
+      slotChart.methods?.onChartInit?.call(this);
       const chart = this.chart;
       if (!chart) return;
       chart.on("dataZoom", (event) => {
         const range = rangeFromEvent(
           event as Parameters<typeof rangeFromEvent>[0],
-          this.horizon,
-          this.range
+          this.bounds,
+          this.view
         );
         if (range) this.$emit("update:range", range);
       });
-      chart.getZr().on("dblclick", () => this.$emit("update:range", this.horizon));
+      chart.getZr().on("dblclick", () => this.$emit("update:range", this.bounds));
     },
   },
 });

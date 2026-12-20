@@ -16,7 +16,6 @@ config.global.mocks["$t"] = (a: any) => a;
 
 const props = (absences: boolean) => ({
   evopt: evopt([home]),
-  mode: "response" as const,
   batteryDetails: absences ? absenceDetails : batteryDetails,
   batteryColors,
   timestamps,
@@ -44,7 +43,11 @@ describe("TimeSeriesDataTable absences", () => {
     expect(battery).toBeGreaterThan(energy);
     expect(l.filter((x) => x === "↳ optimize.awayRow")).toHaveLength(1);
 
-    const cells = wrapper.findAll("tbody tr")[away]!.findAll("td");
+    // section rows without a label sit between the rows, find the away row by its label
+    const row = wrapper
+      .findAll("tbody tr")
+      .find((tr) => tr.find("th").exists() && tr.find("th").text() === "↳ optimize.awayRow");
+    const cells = row!.findAll("td");
     // 07:30–10:30 and 16:00–18:00 are 12 + 8 quarter slots
     expect(cells.filter((c) => c.text() === "×")).toHaveLength(20);
   });

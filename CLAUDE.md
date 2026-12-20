@@ -16,14 +16,16 @@ The agent develops both evcc (this repo) and the self-hosted optimizer (`tealc/o
 ## Fork commits on `custom`
 
 1. `Optimizer: synced zoom for charging plan and SoC charts`
-   - ECharts `dataZoom` on the Charging Plan and all SoC charts, one shared range in `assets/js/views/Optimize.vue` stored as `{start, end}` epoch ms, clamped to each new plan's horizon.
+   - ECharts `dataZoom` on the three charts of the Charging Plan card (plan, prices, SoC), one shared range in `assets/js/views/Optimize.vue` stored as `{start, end}` epoch ms, clamped to each new plan's horizon.
+   - Upstream (#37160) puts all three charts in one card on a category slot axis with a shared hover position (`slotChart.ts`). The fork keeps a time x axis in all three instead, so the zoom works; `zoom.ts` builds on `slotChart` for the shared hover. `range`/`horizon` are optional props, without them a chart shows the whole plan (upstream stories).
    - Ctrl + wheel or trackpad pinch zooms, drag or Shift + wheel pans, slider under the Charging Plan, double-click or the header button resets.
    - The Charging Plan uses the same time x axis as the SoC charts, so equal times line up in all charts.
    - Touch: `attachTouchTooltipGate` in `assets/js/utils/swipe.ts` swallows touch events before ECharts sees them, except for gestures that start on the slider (`isTouchPassThrough`, `isOnSlider` in `zoom.ts`). So the slider works by touch, pinch and drag inside the plot do not.
    - The slider is 44 px high with round handles and a data shadow, sized for a thumb.
    - The window is at least 2 h wide (`minValueSpan`), so the slider handles stop at each other instead of crossing or closing up.
    - `zoomChart` (`zoom.ts`) holds back option updates while a pointer is down on the chart. Writing the dragged range back as an option rebuilds the slider mid-gesture, a mouse survives that, a touch drag then stops after a few millimeters.
-   - Main files: `assets/js/components/Optimize/{zoom.ts,ChargeChart.vue,SocChart.vue,chart.ts}`, `assets/js/mixins/formatter.ts` (`fmtSlotTitle`, `fmtPointTitle`).
+   - SoC value pills (start, end, extremes) only show while a single line is visible.
+   - Main files: `assets/js/components/Optimize/{zoom.ts,ChargeChart.vue,PriceChart.vue,SocChart.vue,chart.ts}`, `assets/js/mixins/formatter.ts` (`fmtSlotTitle`, `fmtPointTitle`).
 2. `Vehicle absences: per-vehicle absence windows for the optimizer`
    - Absence windows per vehicle (`api/absence.go`), stored with the vehicle settings, API `POST /api/vehicles/{name}/absences`.
    - `core/site_optimizer_request.go` `applyAbsences` turns them into per-slot `c_avail` (0/1) and `e_away` (Wh) for the vehicle's battery entry.
@@ -55,11 +57,13 @@ Keep fork commits few and focused, so rebasing stays cheap. New fork work gets i
 git remote add upstream https://github.com/evcc-io/evcc   # once
 git fetch upstream master
 git push origin upstream/master:master                     # update the mirror
-git rebase upstream/master custom
+git checkout custom && git merge upstream/master
 make lint-ui && make test-ui && make ui                     # frontend
 go build ./... && go test ./core/... ./api/... ./server/...  # backend, needs the Go version from go.mod
-git push --force-with-lease origin custom
+git push origin custom
 ```
+
+- Claude sessions may not force-push, so upstream is merged into `custom` instead of rebasing. The fork commits above stay as they are, later fixes come as merge resolutions or new commits.
 
 - Sync the optimizer fork first, its fields must stay compatible with what `optimizerRequestBody` sends.
 - Conflicts usually come from upstream changes to the optimizer charts. Keep upstream's intent and re-apply the fork feature on top, then check the charts in Storybook (`Optimize/ZoomedCharts`).

@@ -3985,7 +3985,8 @@
         "enum": [
           "unknown",
           "waitingforauthorization",
-          "disconnectrequired"
+          "disconnectrequired",
+          "waitingforcharger"
         ]
       },
       "PhaseAction": {

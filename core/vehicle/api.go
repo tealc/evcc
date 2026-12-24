@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/evcc-io/evcc/api"
+	"github.com/evcc-io/evcc/core/soc"
 )
 
 //go:generate go tool mockgen -package vehicle -destination mock.go -mock_names API=MockAPI github.com/evcc-io/evcc/core/vehicle API
@@ -52,4 +53,7 @@ type API interface {
 	GetAbsences() []api.Absence
 	// SetAbsences stores every absence
 	SetAbsences([]api.Absence) error
+
+	// ChargeGradient returns the store of the learned charge gradient
+	ChargeGradient() soc.GradientStore
 }
